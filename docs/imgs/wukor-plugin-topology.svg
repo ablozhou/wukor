@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="466" viewBox="0 0 1160 466" role="img" aria-labelledby="title desc">
+  <title id="title">Wukor Core and its four plugin runtimes</title>
+  <desc id="desc">A Go application calls Wukor Core. Native Runtime uses Go Interface. Process Runtime runs Go, Python or Node.js. WASM Runtime uses wazero or Extism. Remote Runtime calls a gRPC Service.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#47758c"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; text-anchor: middle; }
+      .edge { fill: none; stroke: #47758c; stroke-width: 2.2; stroke-linejoin: round; }
+      .tip { marker-end: url(#arrow); }
+      .runtime { fill: #e7f6f3; stroke: #78bcb4; stroke-width: 1.5; }
+      .name { font-size: 21px; font-weight: 600; fill: #105954; }
+      .leaf { fill: #f4f7fb; stroke: #c4d3e0; stroke-width: 1.5; }
+      .label { font-size: 20px; font-weight: 500; fill: #243e56; }
+      .icon { fill: none; stroke: #0b7971; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+  </defs>
+  <rect width="1160" height="466" rx="18" fill="#fff"/>
+  <g class="edge">
+    <path class="tip" d="M580 82V120"/>
+    <path d="M580 188V220"/>
+    <path class="tip" d="M580 220H172Q160 220 160 232V258"/>
+    <path class="tip" d="M580 220H452Q440 220 440 232V258"/>
+    <path class="tip" d="M580 220H708Q720 220 720 232V258"/>
+    <path class="tip" d="M580 220H988Q1000 220 1000 232V258"/>
+    <path class="tip" d="M160 332V378"/>
+    <path class="tip" d="M440 332V378"/>
+    <path class="tip" d="M720 332V378"/>
+    <path class="tip" d="M1000 332V378"/>
+  </g>
+  <circle cx="580" cy="220" r="4.5" fill="#47758c"/>
+  <rect x="438" y="22" width="284" height="60" rx="13" fill="#edf4fc" stroke="#a4bfd9" stroke-width="1.6"/>
+  <text x="580" y="60" font-size="23" font-weight="600" fill="#173b5a">Go Application</text>
+  <rect x="438" y="122" width="284" height="66" rx="13" fill="#133c55"/>
+  <text x="580" y="164" font-size="26" font-weight="700" fill="white">Wukor Core</text>
+  <g transform="translate(160 0)">
+    <rect class="runtime" x="-126" y="260" width="252" height="72" rx="12"/>
+    <path class="icon" transform="translate(-5 0)" d="M-83 289l-7 7 7 7m13-14 7 7-7 7m-4-17-5 20"/>
+    <text class="name" x="22" y="303">Native Runtime</text>
+    <rect class="leaf" x="-126" y="380" width="252" height="62" rx="12"/>
+    <text class="label" y="418">Go Interface</text>
+  </g>
+  <g transform="translate(440 0)">
+    <rect class="runtime" x="-126" y="260" width="252" height="72" rx="12"/>
+    <g class="icon" transform="translate(-3 0)">
+      <rect x="-97" y="285" width="26" height="22" rx="4"/>
+      <path d="M-91 292l4 4-4 4m8 0h6"/>
+    </g>
+    <text class="name" x="22" y="303">Process Runtime</text>
+    <rect class="leaf" x="-126" y="380" width="252" height="62" rx="12"/>
+    <text class="label" y="418">Go / Python / Node.js</text>
+  </g>
+  <g transform="translate(720 0)">
+    <rect class="runtime" x="-126" y="260" width="252" height="72" rx="12"/>
+    <path class="icon" transform="translate(-4 0)" d="M-80 282l12 7v14l-12 7-12-7v-14Zm-12 7 12 7 12-7m-12 7v14"/>
+    <text class="name" x="22" y="303">WASM Runtime</text>
+    <rect class="leaf" x="-126" y="380" width="252" height="62" rx="12"/>
+    <text class="label" y="418">wazero / Extism</text>
+  </g>
+  <g transform="translate(1000 0)">
+    <rect class="runtime" x="-126" y="260" width="252" height="72" rx="12"/>
+    <path class="icon" transform="translate(-3 0)" d="M-91 305a6.5 6.5 0 0 1-1-13 9 9 0 0 1 17.5 2A5.5 5.5 0 0 1-75 305Z"/>
+    <text class="name" x="22" y="303">Remote Runtime</text>
+    <rect class="leaf" x="-126" y="380" width="252" height="62" rx="12"/>
+    <text class="label" y="418">gRPC Service</text>
+  </g>
+</svg>

@@ -1,0 +1,212 @@
+package wukor
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/ablozhou/wukor/contract"
+	"github.com/ablozhou/wukor/internal/plan"
+	"github.com/ablozhou/wukor/internal/strict"
+)
+
+type slot struct {
+	spec        contract.Spec
+	inst        contract.Instance
+	mu          sync.Mutex
+	stopping    bool
+	busy        bool
+	callerScope string
+	done        chan struct{}
+	cancel      context.CancelFunc
+}
+
+func newSlot(s contract.Spec, inst contract.Instance) *slot { return &slot{spec: s, inst: inst} }
+func (s *slot) healthy() bool {
+	if v, ok := s.inst.(contract.Health); ok {
+		return v.Alive()
+	}
+	return true
+}
+func (s *slot) acquire(scope string, cancel context.CancelFunc) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopping {
+		return "UNAVAILABLE"
+	}
+	if s.busy {
+		return "BUSY"
+	}
+	s.done = make(chan struct{})
+	s.cancel = cancel
+	s.callerScope = scope
+	s.busy = true
+	return ""
+}
+func (s *slot) release() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.busy = false
+	s.cancel = nil
+	s.callerScope = ""
+	close(s.done)
+}
+func (s *slot) stop(timeout time.Duration) error {
+	s.mu.Lock()
+	s.stopping = true
+	done := s.done
+	cancelCall := s.cancel
+	s.mu.Unlock()
+	// Let requests using the old generation finish before canceling them.
+	if cancelCall != nil {
+		select {
+		case <-done:
+		case <-time.After(timeout):
+			cancelCall()
+		}
+	}
+	stopped := make(chan error, 1)
+	go func() {
+		defer func() {
+			if recover() != nil {
+				stopped <- errors.New("plugin stop panic")
+			}
+		}()
+		if done != nil {
+			<-done
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		stopped <- s.inst.Stop(ctx)
+	}()
+	select {
+	case err := <-stopped:
+		return err
+	case <-time.After(timeout):
+		return context.DeadlineExceeded
+	}
+}
+
+type bound struct {
+	host             *Host
+	scope, principal string
+	deps             map[contract.Capability]*slot
+}
+type Event struct {
+	contract.CallMeta
+	Code    string
+	Outcome contract.Outcome
+	Elapsed time.Duration
+}
+
+// Events is a bounded, best-effort stream. It never contains payloads.
+func (h *Host) Events() <-chan Event { return h.events }
+
+func (b *bound) Call(parent context.Context, cap contract.Capability, input json.RawMessage) (res contract.Result) {
+	start := time.Now()
+	h := b.host
+	ctx, cancel := context.WithTimeout(parent, h.opts.CallTimeout)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	m := contract.CallMeta{ID: uniqueID(), Principal: b.principal, Scope: b.scope, Capability: cap, Deadline: deadline}
+	defer func() {
+		res.RequestID = m.ID
+		select {
+		case h.events <- Event{m, res.Code, res.Outcome, time.Since(start)}:
+		default:
+			h.droppedEvents.Add(1)
+		}
+	}()
+	fail := func(code string) contract.Result { return contract.Result{Code: code, Outcome: contract.NotSent} }
+	if len(input) > contract.MaxPayload || strict.Decode(input, new(json.RawMessage)) != nil {
+		cancel()
+		return fail("INVALID_INPUT")
+	}
+	if ctx.Err() != nil {
+		cancel()
+		return fail(contract.ErrorCode(ctx))
+	}
+	h.mu.RLock()
+	var s *slot
+	if b.deps != nil {
+		s = b.deps[cap]
+	} else {
+		name := h.active.graph.Routes[plan.Key{Scope: b.scope, Consumer: b.principal, Capability: cap}]
+		s = h.active.slots[name]
+	}
+	if s == nil {
+		h.mu.RUnlock()
+		cancel()
+		return fail("UNAVAILABLE")
+	}
+	m.Target = s.spec.InstanceID
+	m.Generation = s.spec.Generation
+	code := s.acquire(b.scope, cancel)
+	h.mu.RUnlock()
+	if code != "" {
+		cancel()
+		return fail(code)
+	}
+	if !s.healthy() {
+		s.release()
+		return fail("UNAVAILABLE")
+	}
+	q := contract.Request{ID: m.ID, Capability: cap, Input: slices.Clone(input)}
+	// The worker retains the lease even if the caller times out.
+	reply := make(chan contract.Result, 1)
+	// The caller and worker compete for a single dispatch decision.
+	const (
+		pending = iota
+		dispatched
+		aborted
+	)
+	var phase atomic.Int32
+	go func() {
+		r := fail("DENIED")
+		defer func() {
+			if recover() != nil {
+				if phase.Load() == dispatched {
+					r = contract.Result{Outcome: contract.Unknown, Code: "EXECUTION"}
+				} else {
+					r = fail("DENIED")
+				}
+			}
+			s.release()
+			reply <- r
+		}()
+		for _, guard := range h.opts.Guards {
+			if ctx.Err() != nil || guard.Check(ctx, m) != nil {
+				return
+			}
+		}
+		if ctx.Err() != nil || !phase.CompareAndSwap(pending, dispatched) {
+			r = fail(contract.ErrorCode(ctx))
+			return
+		}
+		r = s.inst.Invoke(ctx, q)
+		if r.Code == "OK" && (r.Outcome != contract.Completed || len(r.Output) > contract.MaxPayload || strict.Decode(r.Output, new(json.RawMessage)) != nil) {
+			r = contract.Result{Code: "PROTOCOL", Outcome: contract.Unknown}
+		}
+		if r.Code != "OK" {
+			r.Output = nil
+		}
+	}()
+	select {
+	case r := <-reply:
+		return r
+	case <-ctx.Done():
+		select {
+		case r := <-reply:
+			return r
+		default:
+		}
+		if phase.CompareAndSwap(pending, aborted) {
+			return fail(contract.ErrorCode(ctx))
+		}
+		return contract.Result{Code: contract.ErrorCode(ctx), Outcome: contract.Unknown}
+	}
+}

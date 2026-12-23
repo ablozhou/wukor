@@ -1,0 +1,29 @@
+{
+  "revision": 0,
+  "instances": [
+    {
+      "scope": "/app",
+      "name": "shared",
+      "plugin": "example.mask-go",
+      "release": "1.0.0",
+      "shareWith": [
+        "/app/a",
+        "/app/b"
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "scope": "/app/a",
+      "consumer": "exporter",
+      "capability": "text.redact@1",
+      "target": "/app#shared"
+    },
+    {
+      "scope": "/app/b",
+      "consumer": "exporter",
+      "capability": "text.redact@1",
+      "target": "/app#shared"
+    }
+  ]
+}
