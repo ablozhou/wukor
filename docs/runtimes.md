@@ -87,3 +87,43 @@ GET returns a description. POST invokes the same URL. The lines below show the d
 ```
 
 IDs must match. The service receives no instance settings. Interrupted calls may have an unknown outcome and are never replayed automatically. Closing the binding releases local connections only. See the [cross-runtime test](../runtime/wasm/runtime_test.go) and [switch test](../tests/conformance/injection_test.go).
+
+## 4. On-demand loading and distribution
+
+### 4.1 Native plugins
+
+The [file sync module](../examples/filesync) has its own go.mod. Import its root package to call `filesync.Copy` with only standard library dependencies. To use Wukor, register `plugin.New("/app", src, dst)` and the host's guards as in the [integration test](../examples/filesync/plugin/plugin_test.go). The example copies one file per call. It does not watch directories or resolve conflicts. The local replace directive is for development. Before publishing a module, require an available Core release and remove that directive. New Native code requires a rebuild.
+
+```json
+{
+  "revision": 0,
+  "instances": [
+    {"scope":"/app","name":"sync","plugin":"example.filesync","release":"1.0.0","lazy":true}
+  ],
+  "bindings": [
+    {"scope":"/app","consumer":"client","capability":"file.sync@1"}
+  ]
+}
+```
+
+Preview validates releases, settings, scopes and dependencies even for lazy instances. Only nodes reachable from bindings get slots. By default Apply starts providers before consumers and rolls back on startup failure. A lazy route also defers its private dependency chain. Each provider starts on its own first call unless another eager route needs it. Explicit `lazy` takes precedence, including for shared providers.
+
+`Instances()` reports `Deferred=true, Ready=false` until startup succeeds. Invalid or denied calls do not start the plugin. Startup runs within both the call and start deadlines. A concurrent call returns `BUSY`. A startup failure returns `UNAVAILABLE` with `not_sent` unless the call itself expired or was canceled. The published revision stays active. A new call may retry startup. No request is replayed. Keep eager startup for releases that must pass a handshake before publication.
+
+### 4.2 Independently hosted artifacts
+
+Use the optional `github.com/ablozhou/wukor/artifact` package for a host-approved HTTPS release. For a WASM registration, build with `-tags wazero` and set its runtime before calling `wukor.New`.
+
+```go
+rt, err := artifact.New(artifact.Source{
+    URL: approvedURL, SHA256: approvedDigest,
+}, func(data []byte) contract.Runtime {
+    return wasm.Runtime{Module: data}
+})
+if err != nil {
+    return err
+}
+registration.Runtime = rt
+```
+
+Pin the SHA-256 hex digest in the trusted registration alongside the exact release. Instance JSON cannot change the URL or digest. The loader blocks redirects and enforces a size limit (32 MiB by default). Each loader caches the adapter in memory after verification. Separate scopes start independent instances. A restart fetches again. There is no disk installation, marketplace search or automatic update. Process plugins still use an approved local executable. Remote providers run on their own server.

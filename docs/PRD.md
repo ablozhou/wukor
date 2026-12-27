@@ -10,6 +10,8 @@
 
 ## 1. Why Wukor?
 
+Plugin independence is a core requirement. An application using only file sync must be able to build without unrelated business packages, optional runtimes or an artifact downloader. Plugin authors can version their own modules independently. Hosts can select eager startup or defer resource acquisition until an authorized call. The [file sync test](../examples/filesync/plugin/plugin_test.go) and CI dependency checks cover this requirement.
+
 **Wukor is an embeddable, multi-language plugin system. Applications call plugins by capability, while administrators select implementations and execution locations per workspace.** The same interface can be bound to an in-process Go component or a local subprocess, and can be extended to in-process WASM and remote plugin services. Switching between compatible implementations does not require changes to business call sites.
 
 Existing plugin systems each have strengths. Cordis manages service dependencies and lifecycle; Pluggy organizes multiple hooks; HashiCorp go-plugin manages local subprocesses; Extism runs WebAssembly (WASM) plugins; and VS Code supports remote extension hosts.

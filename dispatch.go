@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -16,6 +17,10 @@ import (
 
 type slot struct {
 	spec        contract.Spec
+	runtime     contract.Runtime
+	host        *Host
+	scope       string
+	deps        map[contract.Capability]*slot
 	inst        contract.Instance
 	caller      *bound
 	mu          sync.Mutex
@@ -26,11 +31,62 @@ type slot struct {
 	cancel      context.CancelFunc
 }
 
+func (s *slot) state() (cold, healthy bool) {
+	s.mu.Lock()
+	inst := s.inst
+	s.mu.Unlock()
+	return inst == nil, alive(inst)
+}
+
+func alive(inst contract.Instance) (ok bool) {
+	defer func() {
+		if recover() != nil {
+			ok = false
+		}
+	}()
+	v, check := inst.(contract.Health)
+	return !check || v.Alive()
+}
+
 func (s *slot) healthy() bool {
-	if v, ok := s.inst.(contract.Health); ok {
-		return v.Alive()
+	_, healthy := s.state()
+	return healthy
+}
+
+// Start before publication or under the exclusive call lease. A failed
+// attempt must not retain a usable dependency caller or mutate a retry.
+func (s *slot) start(parent context.Context) error {
+	ctx, cancel := context.WithTimeout(parent, s.host.opts.StartTimeout)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	return true
+	caller := &bound{host: s.host, scope: s.scope, principal: s.spec.InstanceID, deps: s.deps}
+	spec := s.spec
+	spec.Provides = slices.Clone(spec.Provides)
+	spec.Settings = slices.Clone(spec.Settings)
+	spec.Dependencies = maps.Clone(spec.Dependencies)
+	inst, err := startInstance(ctx, s.runtime, spec, caller)
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err == nil && inst == nil {
+		err = errors.New("empty instance")
+	}
+	if err == nil && !alive(inst) {
+		err = errors.New("instance not ready")
+	}
+	if err != nil {
+		caller.revoked.Store(true)
+		if inst != nil {
+			err = errors.Join(err, stopWithin(s.host.opts.StopTimeout, func() contract.Instance { return inst }))
+		}
+		return err
+	}
+	s.mu.Lock()
+	s.inst, s.caller = inst, caller
+	s.mu.Unlock()
+	return nil
 }
 func (s *slot) acquire(scope string, cancel context.CancelFunc) string {
 	s.mu.Lock()
@@ -60,7 +116,11 @@ func (s *slot) stop(timeout time.Duration) error {
 	s.stopping = true
 	done := s.done
 	cancelCall := s.cancel
+	cold := !s.busy && s.inst == nil
 	s.mu.Unlock()
+	if cold {
+		return nil
+	}
 	// Let requests using the old generation finish before canceling them.
 	if cancelCall != nil {
 		select {
@@ -69,6 +129,18 @@ func (s *slot) stop(timeout time.Duration) error {
 			cancelCall()
 		}
 	}
+	return stopWithin(timeout, func() contract.Instance {
+		if done != nil {
+			<-done
+		}
+		if s.caller != nil {
+			s.caller.revoked.Store(true)
+		}
+		return s.inst
+	})
+}
+
+func stopWithin(timeout time.Duration, drain func() contract.Instance) error {
 	stopped := make(chan error, 1)
 	go func() {
 		defer func() {
@@ -76,13 +148,14 @@ func (s *slot) stop(timeout time.Duration) error {
 				stopped <- errors.New("plugin stop panic")
 			}
 		}()
-		if done != nil {
-			<-done
+		inst := drain()
+		if inst == nil {
+			stopped <- nil
+			return
 		}
-		s.caller.revoked.Store(true)
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
-		stopped <- s.inst.Stop(ctx)
+		stopped <- inst.Stop(ctx)
 	}()
 	select {
 	case err := <-stopped:
@@ -189,6 +262,15 @@ func (b *bound) Call(parent context.Context, cap contract.Capability, input json
 		}()
 		for _, guard := range h.opts.Guards {
 			if ctx.Err() != nil || guard.Check(ctx, m) != nil {
+				return
+			}
+		}
+		if s.inst == nil {
+			if err := s.start(ctx); err != nil {
+				r = fail("UNAVAILABLE")
+				if ctx.Err() != nil {
+					r = fail(contract.ErrorCode(ctx))
+				}
 				return
 			}
 		}

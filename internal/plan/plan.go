@@ -20,9 +20,10 @@ type Key struct {
 	Capability      contract.Capability
 }
 type Node struct {
-	Config contract.ConfigInstance
-	Decl   contract.Declaration
-	Deps   map[contract.Capability]string
+	Config   contract.ConfigInstance
+	Decl     contract.Declaration
+	Deps     map[contract.Capability]string
+	Deferred bool
 }
 type Graph struct {
 	Nodes           map[string]*Node
@@ -189,6 +190,21 @@ func Build(data json.RawMessage, rev uint64, cat Catalog) (*Graph, error) {
 	for _, id := range roots {
 		if err := visit(id); err != nil {
 			return nil, err
+		}
+	}
+	// Walk consumers before providers. Only eager paths can warm a provider.
+	eager := make(map[string]bool)
+	for _, id := range roots {
+		eager[id] = true
+	}
+	for i := len(g.Order) - 1; i >= 0; i-- {
+		id := g.Order[i]
+		n := g.Nodes[id]
+		n.Deferred = n.Config.Lazy || !eager[id]
+		if !n.Deferred {
+			for _, dep := range n.Deps {
+				eager[dep] = true
+			}
 		}
 	}
 	return g, nil

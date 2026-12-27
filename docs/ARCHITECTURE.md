@@ -20,6 +20,8 @@ The **first deliverable** covers Native and Process. A Go host and the Python or
 
 ### 1.1 Major design choices
 
+Core imports contracts and internal planning and validation packages only. Keep business logic independent of Wukor and publish its adapter separately from Core. Host registrations select runtime implementations and optionally a pinned artifact loader. The planner walks from application bindings through dependencies. An explicit lazy instance ends eager traversal along that path. Providers shared with an eager path still start during Apply unless explicitly lazy. The resulting snapshot contains routable slots for deferred instances. Each slot starts under its existing call lease after guards pass. See [runtime semantics](runtimes.md#4-on-demand-loading-and-distribution).
+
 | Question | Proposal | Trade-offs and conditions |
 | --- | --- | --- |
 | How to embed | Link the Go library directly; the host explicitly registers factories and available runtimes | New native code requires rebuilding the host. Switching among registered implementations does not |

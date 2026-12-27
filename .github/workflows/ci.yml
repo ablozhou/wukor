@@ -20,6 +20,17 @@ jobs:
           python-version: '3.12'
       - run: go vet ./...
       - run: go test -timeout 90s ./...
+      - run: go -C examples/filesync test -timeout 90s ./...
+      - name: Check standalone and native-only dependencies
+        shell: bash
+        working-directory: examples/filesync
+        run: |
+          go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' . > "$RUNNER_TEMP/standalone.txt"
+          test "$(tr -d '\r' < "$RUNNER_TEMP/standalone.txt")" = "github.com/ablozhou/wukor/examples/filesync"
+          go list -deps -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./plugin > "$RUNNER_TEMP/native.txt"
+          if tr -d '\r' < "$RUNNER_TEMP/native.txt" | grep -Ev '^github.com/ablozhou/wukor(/contract|/internal/[^/]+|/runtime/native|/examples/filesync(/plugin)?)?$'; then
+            exit 1
+          fi
       - run: go test -tags wazero -timeout 90s ./runtime/wasm
       - run: python -m unittest discover -s sdk/python/tests
       - run: go test -race -timeout 120s ./...

@@ -87,3 +87,43 @@ Preview 列出注入关系和远程目的地。Apply 先启动提供者，再创
 ```
 
 请求 ID 必须匹配。服务不接收实例设置。连接中断后结果可能为 `unknown`，宿主不会自动重放。关闭绑定只释放本地连接。参见[跨运行时测试](../runtime/wasm/runtime_test.go)和[切换测试](../tests/conformance/injection_test.go)。
+
+## 4. 按需加载与独立分发
+
+### 4.1 只引入文件同步
+
+[文件同步示例](../examples/filesync)有独立的 go.mod。直接使用 `filesync.Copy` 只依赖 Go 标准库。需要 Wukor 托管时，按[完整示例](../examples/filesync/plugin/plugin_test.go)注册 `plugin.New("/app", src, dst)` 和宿主的权限检查函数。每次调用只单向复制一个文件，不包含目录监听或冲突处理。示例用 replace 指向本地 Core，独立发布前应改为依赖已发布的 Core 版本并移除 replace。新增 Native 代码需要重新编译宿主。
+
+```json
+{
+  "revision": 0,
+  "instances": [
+    {"scope":"/app","name":"sync","plugin":"example.filesync","release":"1.0.0","lazy":true}
+  ],
+  "bindings": [
+    {"scope":"/app","consumer":"client","capability":"file.sync@1"}
+  ]
+}
+```
+
+Preview 仍会校验版本、配置、作用域和依赖。只有从绑定可达的实例才会分配调用入口。默认情况下，Apply 先启动依赖，再启动消费者，启动失败会回滚。配置 `lazy` 后，只被这条延迟路径使用的依赖也会等到各自首次被调用时启动。若其他预启动路径需要共享依赖，该依赖仍会预启动，除非自身明确配置了 `lazy`。
+
+首次启动成功前，`Instances()` 返回 `Deferred=true, Ready=false`。输入无效或被拒绝的调用不会触发启动。启动受调用超时和启动超时共同约束，同一实例的并发请求返回 `BUSY`。若调用本身未超时或取消，启动失败返回 `UNAVAILABLE` 和 `not_sent`。已发布的修订保持生效，下一次调用可重试启动，框架不会自动重放请求。需要在切换前验证握手的插件应保留默认预启动方式。
+
+### 4.2 从独立地址按需获取插件
+
+宿主可选用 `github.com/ablozhou/wukor/artifact`，从指定的 HTTPS 地址获取发布物。以 WASM 为例，使用 `-tags wazero` 构建，并在调用 `wukor.New` 前设置对应注册项的运行时。
+
+```go
+rt, err := artifact.New(artifact.Source{
+    URL: approvedURL, SHA256: approvedDigest,
+}, func(data []byte) contract.Runtime {
+    return wasm.Runtime{Module: data}
+})
+if err != nil {
+    return err
+}
+registration.Runtime = rt
+```
+
+由宿主为指定版本固定 URL 和十六进制 SHA-256 摘要，实例 JSON 无权覆盖。下载器拒绝重定向，默认限制为 32 MiB。校验成功后，同一个加载器在内存中复用适配器，各作用域分别创建实例。重启后需重新获取。当前不做磁盘安装、市场搜索或自动升级。Process 仍由宿主指定本地程序，Remote 直接访问已部署的服务。

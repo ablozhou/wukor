@@ -162,6 +162,9 @@ func (h *Host) Preview(ctx context.Context, data json.RawMessage) (contract.Plan
 			if prev != nil {
 				action = "replace"
 			}
+			if n.Deferred {
+				action += " (lazy)"
+			}
 			p.Changes = append(p.Changes, fmt.Sprintf("%s %s (%s %s %s)", action, id, n.Decl.ID, n.Decl.Release, n.Decl.Mode))
 			for cap, target := range n.Deps {
 				p.Changes = append(p.Changes, fmt.Sprintf("inject %s %s -> %s", id, cap, target))
@@ -218,23 +221,15 @@ func (h *Host) Apply(ctx context.Context, id string) (uint64, error) {
 		for cap, dep := range n.Deps {
 			deps[cap] = next.slots[dep]
 		}
-		caller := &bound{host: h, scope: n.Config.Scope, principal: key, deps: deps}
-		start, cancel := context.WithTimeout(ctx, h.opts.StartTimeout)
-		inst, err := startInstance(start, h.registrations[versionKey{d.ID, d.Release}].Runtime, spec, caller)
-		if err == nil {
-			err = start.Err()
+		s := &slot{
+			spec: spec, runtime: h.registrations[versionKey{d.ID, d.Release}].Runtime,
+			host: h, scope: n.Config.Scope, deps: deps,
 		}
-		cancel()
-		if inst != nil {
-			next.slots[key] = &slot{spec: spec, inst: inst, caller: caller}
-		} else {
-			caller.revoked.Store(true)
-		}
-		if err != nil || inst == nil {
-			if err == nil {
-				err = errors.New("empty instance")
+		next.slots[key] = s
+		if !n.Deferred {
+			if err := s.start(ctx); err != nil {
+				return h.revision, errors.Join(fmt.Errorf("start %s: %w", key, err), h.retire(next, h.active))
 			}
-			return h.revision, errors.Join(fmt.Errorf("start %s: %w", key, err), h.retire(next, h.active))
 		}
 	}
 	for key, s := range next.slots {
@@ -338,6 +333,7 @@ type Status struct {
 	Instance, Plugin, Release, Mode string
 	Generation                      uint64
 	Ready                           bool
+	Deferred                        bool
 }
 
 func (h *Host) Instances() []Status {
@@ -347,7 +343,9 @@ func (h *Host) Instances() []Status {
 	var out []Status
 	for _, id := range current.graph.Order {
 		s := current.slots[id]
-		out = append(out, Status{id, s.spec.PluginID, s.spec.Release, s.spec.Mode, s.spec.Generation, s.healthy()})
+		cold, healthy := s.state()
+		out = append(out, Status{Instance: id, Plugin: s.spec.PluginID, Release: s.spec.Release,
+			Mode: s.spec.Mode, Generation: s.spec.Generation, Ready: !cold && healthy, Deferred: cold})
 	}
 	return out
 }

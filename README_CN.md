@@ -16,7 +16,13 @@
   <a href="docs/development_cn.md"><img src="https://img.shields.io/badge/Developer-开发指南-teal.svg" alt="开发指南"></a>
 </p>
 
-Wukor 是可嵌入 Go 应用的插件宿主。调用方按版本化能力（如 `text.redact@1`）发起请求，工作区绑定选择Go 实现、托管的本地进程、进程内 WASM 模块或 HTTPS 服务。启动失败时，原有修订仍可使用。
+Wukor 是可嵌入 Go 应用的插件宿主。调用方按版本化能力（如 `text.redact@1`）发起请求，工作区绑定选择 Go 实现、托管的本地进程、进程内 WASM 模块或 HTTPS 服务。应用只需引入用到的插件和运行时。
+
+[文件同步示例](examples/filesync)是独立的 Go 模块，只注册一个 Native 插件。在实例配置中设置 `"lazy": true`，首次通过权限检查的调用才会启动它。详见[按需加载与独立分发](docs/runtimes_cn.md#4-按需加载与独立分发)。
+
+```sh
+go -C examples/filesync test ./...
+```
 
 ![Wukor Core 与四种运行时](docs/imgs/wukor-plugin-topology.svg)
 

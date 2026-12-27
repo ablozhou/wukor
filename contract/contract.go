@@ -103,6 +103,7 @@ type ConfigInstance struct {
 	Name         string                `json:"name"`
 	Plugin       string                `json:"plugin"`
 	Release      string                `json:"release"`
+	Lazy         bool                  `json:"lazy,omitempty"`
 	ShareWith    []string              `json:"shareWith,omitempty"`
 	Dependencies map[Capability]string `json:"dependencies,omitempty"`
 	Settings     json.RawMessage       `json:"settings,omitempty"`

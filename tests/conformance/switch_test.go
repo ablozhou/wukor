@@ -116,6 +116,38 @@ func TestBadHandshake(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+func TestLazyProcess(t *testing.T) {
+	for _, name := range []string{"ready", "bad_handshake"} {
+		t.Run(name, func(t *testing.T) {
+			opts := options(t)
+			if name == "bad_handshake" {
+				opts.Plugins[1].Plugin.Provides = append(opts.Plugins[1].Plugin.Provides, "unexpected@1")
+			}
+			h := host(t, opts)
+			p, err := h.Preview(ctx, []byte(`{"revision":0,
+				"instances":[{"scope":"/app/b","name":"worker","plugin":"example.mask-py","release":"1.0.0","lazy":true}],
+				"bindings":[{"scope":"/app/b","consumer":"exporter","capability":"text.redact@1"}]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = h.Apply(ctx, p.ID); err != nil || !h.Instances()[0].Deferred {
+				t.Fatal(err, h.Instances())
+			}
+			r := h.Caller("/app/b", "exporter").Call(ctx, redact.Cap, []byte(`{"text":"ref=123"}`))
+			if name == "bad_handshake" {
+				if r.Code != "UNAVAILABLE" || r.Outcome != contract.NotSent || h.Revision() != 1 || !h.Instances()[0].Deferred {
+					t.Fatal(r, h.Instances())
+				}
+				return
+			}
+			var out struct{ Text string }
+			if r.Code != "OK" || json.Unmarshal(r.Output, &out) != nil || out.Text != "ref=[MASK]" || !h.Instances()[0].Ready {
+				t.Fatal(r, h.Instances())
+			}
+		})
+	}
+}
+
 func TestProcessFaults(t *testing.T) {
 	for _, tt := range []struct{ name, action, code string }{
 		{"exit", "sys.exit(9)", "UNAVAILABLE"},

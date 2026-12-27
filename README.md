@@ -16,7 +16,13 @@
   <a href="docs/development.md"><img src="https://img.shields.io/badge/Developer-Guide-teal.svg" alt="Developer Guide"></a>
 </p>
 
-Wukor is an embeddable Go plugin host. A caller requests a versioned capability such as `text.redact@1`. Workspace bindings select linked Go code, a managed local process, an in-process WASM module or an HTTPS service. A failed startup leaves the previous revision available.
+Wukor is an embeddable Go plugin host. A caller requests a versioned capability such as `text.redact@1`. Workspace bindings select linked Go code, a managed local process, an in-process WASM module or an HTTPS service. Import only the adapters and plugins you use.
+
+The [standalone file sync module](examples/filesync) demonstrates a single native plugin. Set `"lazy": true` on its instance to defer startup until the first authorized call. See [on-demand loading and distribution](docs/runtimes.md#4-on-demand-loading-and-distribution).
+
+```sh
+go -C examples/filesync test ./...
+```
 
 ![Wukor Core and four runtime types](docs/imgs/wukor-plugin-topology.svg)
 
