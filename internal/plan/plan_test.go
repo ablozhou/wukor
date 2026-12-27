@@ -67,3 +67,60 @@ func TestRejectConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteDeclaration(t *testing.T) {
+	d := contract.Declaration{ID: "service", Release: "1", Mode: "remote", DataClass: "public", Provides: []contract.Capability{"echo@1"}}
+	for _, endpoint := range []string{"http://insecure", "https://token@example.org", "https://example.org?key=x", "https://example.org#x", "https:///missing"} {
+		d.Entry = endpoint
+		if Validate(d) == nil {
+			t.Fatal(endpoint)
+		}
+	}
+	d.Entry = "https://example.org/echo"
+	if err := Validate(d); err != nil {
+		t.Fatal(err)
+	}
+	d.Optional = []contract.Capability{"other@1"}
+	if Validate(d) == nil {
+		t.Fatal("remote dependency ignored")
+	}
+	d.Optional = nil
+	d.DataClass = ""
+	if Validate(d) == nil {
+		t.Fatal("missing data class")
+	}
+}
+
+func TestPrivateSelection(t *testing.T) {
+	cat := Catalog{
+		{"wrap", "1"}: {ID: "wrap", Provides: []contract.Capability{"wrap@1"}, Requires: []contract.Capability{"echo@1"}},
+		{"echo", "1"}: {ID: "echo", Provides: []contract.Capability{"echo@1"}},
+	}
+	cfg := contract.Config{Instances: []contract.ConfigInstance{
+		{Scope: "/s", Name: "wrapper", Plugin: "wrap", Release: "1"},
+		{Scope: "/s", Name: "one", Plugin: "echo", Release: "1"},
+		{Scope: "/s", Name: "two", Plugin: "echo", Release: "1"},
+		{Scope: "/s/child", Name: "hidden", Plugin: "echo", Release: "1"},
+	}, Bindings: []contract.Binding{{Scope: "/s", Consumer: "client", Capability: "wrap@1"}}}
+	build := func(cap contract.Capability, target string) (*Graph, error) {
+		cfg.Instances[0].Dependencies = map[contract.Capability]string{cap: target}
+		data, _ := json.Marshal(cfg)
+		return Build(data, 0, cat)
+	}
+	for _, target := range []string{"", "/s#absent", "/s/child#hidden"} {
+		if _, err := build("echo@1", target); err == nil {
+			t.Fatal(target)
+		}
+	}
+	if _, err := build("other@1", "/s#one"); err == nil {
+		t.Fatal("undeclared")
+	}
+	g, err := build("echo@1", "/s#one")
+	if err != nil || len(g.Routes) != 1 || !slices.Equal(g.Order, []string{"/s#one", "/s#wrapper"}) {
+		t.Fatal(g, err)
+	}
+	cfg.Bindings = append(cfg.Bindings, contract.Binding{Scope: "/s", Consumer: "wrapper", Capability: "echo@1", Target: "/s#two"})
+	if _, err := build("echo@1", "/s#one"); err == nil {
+		t.Fatal("conflicting targets")
+	}
+}

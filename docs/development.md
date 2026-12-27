@@ -20,7 +20,7 @@ Use synthetic text for verification. Replace each consecutive run of ASCII digit
 
 ### 2.1 Repository tree
 
-The repository currently contains the host core, Native/Process runtimes, v1 protocol, Python SDK, examples and tests. The following tree is a target layout, not the current source tree. The Go host and Go plugins share the root Go module; the Python SDK is packaged separately. WASM and Remote are optional extensions.
+The repository currently contains the host core, Native, Process, Remote and optional WASM runtimes, v1 protocol, Python and TypeScript SDKs, examples and tests. The following tree is a target layout, not the current source tree. The Go host and Go plugins share the root Go module; the Python SDK is packaged separately. See the [runtime guide](runtimes.md).
 
 ```text
 wukor/

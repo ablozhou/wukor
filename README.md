@@ -16,7 +16,7 @@
   <a href="docs/development.md"><img src="https://img.shields.io/badge/Developer-Guide-teal.svg" alt="Developer Guide"></a>
 </p>
 
-Wukor is an embeddable Go plugin host. A caller requests a versioned capability such as `text.redact@1`. Workspace bindings select a linked Go implementation or a managed local process. A failed startup leaves the previous revision available.
+Wukor is an embeddable Go plugin host. A caller requests a versioned capability such as `text.redact@1`. Workspace bindings select linked Go code, a managed local process, an in-process WASM module or an HTTPS service. A failed startup leaves the previous revision available.
 
 ![Wukor Core and four runtime types](docs/imgs/wukor-plugin-topology.svg)
 
@@ -70,7 +70,15 @@ See [mask.py](examples/redact/plugins/python/mask.py). The example sets PYTHONPA
 
 The TypeScript SDK is in `sdk/typescript`. Build it with `npm --prefix sdk/typescript install` and `npm --prefix sdk/typescript run build`. Its `serve` function accepts capability handlers that receive decoded input, settings and an `AbortSignal`; stdout remains reserved for protocol frames. Node.js 22.6 or newer is required.
 
-## 4. Verify
+## 4. Inject dependencies and select runtimes
+
+Declare dependencies in `Declaration.Requires` and `Optional`. The planner selects a unique visible provider. When several match, set `"dependencies":{"echo@1":"/app#cloud"}` on the consuming instance. This selection stays private. The application gets only the routes listed in `bindings`.
+
+Native factories receive a scoped caller and a snapshot of available providers in `Spec.Dependencies`. WASM guests can call providers through `wukor.call`. Process and Remote v1 can supply capabilities but cannot call back into the host.
+
+See the [runtime guide](docs/runtimes.md) for registration, the WASM ABI and the HTTPS contract. The [integration test](tests/conformance/injection_test.go) switches a dependency from Go to HTTPS and exercises rollback.
+
+## 5. Verify
 
 ```sh
 go test ./...
@@ -80,12 +88,12 @@ npm --prefix sdk/typescript test
 npm --prefix sdk/typescript run typecheck
 ```
 
-CI is configured for Windows, macOS and Linux. On a supported system with cgo and a C compiler, also run `go test -race ./...`.
+Run `go test -tags wazero ./...` to include the in-process WASM engine and WASM-to-HTTPS test. This build downloads wazero on first use. CI is configured for Windows, macOS and Linux. On a supported system with cgo and a C compiler, also run `go test -race ./...`.
 
-## 5. Scope of this build
+## 6. Scope of this build
 
 This is a development build for trusted plugins. It supports one in-flight call per instance, bounded unary JSON messages, per-call guards and explicit configuration changes. A busy instance returns BUSY. A process lost to a fault or canceled call can be replaced by previewing and applying the desired configuration again at the current revision.
 
-Native plugins share the host's permissions. A subprocess is not an OS sandbox. The host decides which programs and environments to trust. This version does not implement host resource grants, process-to-host callbacks, automatic restart, distributed discovery, streaming, WASM or remote execution.
+Native plugins share the host's permissions. A subprocess is not an OS sandbox. The host decides which programs and environments to trust. This version does not implement host resource grants, process-to-host callbacks, automatic restart, distributed discovery or streaming.
 
 The [PRD](docs/PRD.md), [architecture](docs/ARCHITECTURE.md) and [development guide](docs/development.md) describe the wider target. Some planned packages are combined in this build. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

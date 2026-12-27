@@ -193,6 +193,8 @@ TypeScript worker SDK 导出 `serve(pluginId, release, handlers, configure?)`。
 
 ### 6.3 WASM 与 Remote
 
+当前实现使用进程内 wazero 和 HTTPS JSON 服务。见[接入指南](runtimes_cn.md)。
+
 | 方面 | WASM 扩展 | Remote 扩展 |
 | --- | --- | --- |
 | 启用条件 | 模块格式、导出函数、内存和宿主导入白名单匹配 | 服务地址、服务身份、能力版本、数据类别和授权匹配 |

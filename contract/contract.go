@@ -47,8 +47,11 @@ type Spec struct {
 	Generation uint64
 	Mode       string
 	EntryRef   string
+	DataClass  string
 	Provides   []Capability
-	Settings   json.RawMessage
+	// Dependencies maps available capabilities to their bound instance IDs.
+	Dependencies map[Capability]string
+	Settings     json.RawMessage
 }
 
 type Request struct {
@@ -68,6 +71,7 @@ type Instance interface {
 
 type CallMeta struct {
 	ID, Principal, Scope, Target string
+	Mode, Destination, DataClass string
 	Capability                   Capability
 	Generation                   uint64
 	Deadline                     time.Time
@@ -82,7 +86,9 @@ type GuardFunc func(context.Context, CallMeta) error
 func (g GuardFunc) Check(ctx context.Context, m CallMeta) error { return g(ctx, m) }
 
 type Declaration struct {
-	ID, Release, Mode, Entry     string
+	ID, Release, Mode, Entry string
+	// DataClass identifies the data approved for a remote endpoint.
+	DataClass                    string
 	Provides, Requires, Optional []Capability
 	Permissions                  []string
 }
@@ -93,12 +99,13 @@ type Config struct {
 	Bindings  []Binding        `json:"bindings"`
 }
 type ConfigInstance struct {
-	Scope     string          `json:"scope"`
-	Name      string          `json:"name"`
-	Plugin    string          `json:"plugin"`
-	Release   string          `json:"release"`
-	ShareWith []string        `json:"shareWith,omitempty"`
-	Settings  json.RawMessage `json:"settings,omitempty"`
+	Scope        string                `json:"scope"`
+	Name         string                `json:"name"`
+	Plugin       string                `json:"plugin"`
+	Release      string                `json:"release"`
+	ShareWith    []string              `json:"shareWith,omitempty"`
+	Dependencies map[Capability]string `json:"dependencies,omitempty"`
+	Settings     json.RawMessage       `json:"settings,omitempty"`
 }
 type Binding struct {
 	Scope      string     `json:"scope"`

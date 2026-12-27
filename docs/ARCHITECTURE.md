@@ -193,6 +193,8 @@ The TypeScript worker SDK exposes `serve(pluginId, release, handlers, configure?
 
 ### 6.3 WASM and Remote
 
+The current adapters use in-process wazero and JSON over HTTPS. See the [runtime guide](runtimes.md).
+
 | Aspect | WASM extension | Remote extension |
 | --- | --- | --- |
 | Enablement | Match module format, exports, memory limits and host-import allowlist | Match service address, identity, capability version, data category and authorization |

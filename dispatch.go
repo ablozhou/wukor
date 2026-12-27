@@ -17,6 +17,7 @@ import (
 type slot struct {
 	spec        contract.Spec
 	inst        contract.Instance
+	caller      *bound
 	mu          sync.Mutex
 	stopping    bool
 	busy        bool
@@ -25,7 +26,6 @@ type slot struct {
 	cancel      context.CancelFunc
 }
 
-func newSlot(s contract.Spec, inst contract.Instance) *slot { return &slot{spec: s, inst: inst} }
 func (s *slot) healthy() bool {
 	if v, ok := s.inst.(contract.Health); ok {
 		return v.Alive()
@@ -79,6 +79,7 @@ func (s *slot) stop(timeout time.Duration) error {
 		if done != nil {
 			<-done
 		}
+		s.caller.revoked.Store(true)
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		stopped <- s.inst.Stop(ctx)
@@ -95,6 +96,7 @@ type bound struct {
 	host             *Host
 	scope, principal string
 	deps             map[contract.Capability]*slot
+	revoked          atomic.Bool
 }
 type Event struct {
 	contract.CallMeta
@@ -133,7 +135,9 @@ func (b *bound) Call(parent context.Context, cap contract.Capability, input json
 	h.mu.RLock()
 	var s *slot
 	if b.deps != nil {
-		s = b.deps[cap]
+		if !b.revoked.Load() {
+			s = b.deps[cap]
+		}
 	} else {
 		name := h.active.graph.Routes[plan.Key{Scope: b.scope, Consumer: b.principal, Capability: cap}]
 		s = h.active.slots[name]
@@ -144,6 +148,11 @@ func (b *bound) Call(parent context.Context, cap contract.Capability, input json
 		return fail("UNAVAILABLE")
 	}
 	m.Target = s.spec.InstanceID
+	m.Mode = s.spec.Mode
+	if m.Mode == "remote" {
+		m.Destination = s.spec.EntryRef
+		m.DataClass = s.spec.DataClass
+	}
 	m.Generation = s.spec.Generation
 	code := s.acquire(b.scope, cancel)
 	h.mu.RUnlock()

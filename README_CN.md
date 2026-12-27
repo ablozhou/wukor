@@ -16,7 +16,7 @@
   <a href="docs/development_cn.md"><img src="https://img.shields.io/badge/Developer-开发指南-teal.svg" alt="开发指南"></a>
 </p>
 
-Wukor 是可嵌入 Go 应用的插件宿主。调用方按版本化能力（如 `text.redact@1`）发起请求，工作区绑定选择链接到宿主的 Go 实现或由宿主管理的本地进程。启动失败时，原有修订仍可使用。
+Wukor 是可嵌入 Go 应用的插件宿主。调用方按版本化能力（如 `text.redact@1`）发起请求，工作区绑定选择Go 实现、托管的本地进程、进程内 WASM 模块或 HTTPS 服务。启动失败时，原有修订仍可使用。
 
 ![Wukor Core 与四种运行时](docs/imgs/wukor-plugin-topology.svg)
 
@@ -70,7 +70,15 @@ r := caller.Call(ctx, "text.redact@1", json.RawMessage(`{"text":"ref=1234"}`))
 
 TypeScript SDK 位于 `sdk/typescript`。运行 `npm --prefix sdk/typescript install` 和 `npm --prefix sdk/typescript run build` 构建。其 `serve` 函数接收能力处理器；处理器会收到已解码的输入、实例设置和 `AbortSignal`。标准输出必须专用于协议帧，需要 Node.js 22.6 或更新版本。
 
-## 4. 验证
+## 4. 依赖注入与运行时选择
+
+插件用 `Declaration.Requires` 和 `Optional` 声明必需和可选能力。可见范围内只有一个提供者时，宿主自动注入。有多个时，在消费方实例上写 `"dependencies":{"echo@1":"/app#cloud"}` 指定目标。这个选择仅供插件内部使用，应用只能访问 `bindings` 中开放的入口。
+
+Native 工厂通过受限的 Caller 调用依赖，可从 `Spec.Dependencies` 查看可用提供者。WASM 模块通过 `wukor.call` 调用依赖。Process 和 Remote v1 可提供能力，暂不支持回调宿主。
+
+[接入指南](docs/runtimes_cn.md)包含注册方式、WASM ABI 和 HTTPS 协议。[集成测试](tests/conformance/injection_test.go)演示如何将依赖从 Go 切换到 HTTPS，以及握手失败时如何回滚。
+
+## 5. 验证
 
 ```sh
 go test ./...
@@ -80,12 +88,12 @@ npm --prefix sdk/typescript test
 npm --prefix sdk/typescript run typecheck
 ```
 
-CI 配置覆盖 Windows、macOS 和 Linux。在支持 cgo 且装有 C 编译器的系统上，还应运行 `go test -race ./...`。
+运行 `go test -tags wazero ./...` 可包含进程内 WASM 引擎和 WASM 调用 HTTPS 的测试。首次构建需要下载 wazero。CI 配置覆盖 Windows、macOS 和 Linux。在支持 cgo 且装有 C 编译器的系统上，还应运行 `go test -race ./...`。
 
-## 5. 当前版本范围
+## 6. 当前版本范围
 
 这是面向可信插件的开发版本。每个实例同一时刻只处理一个调用，使用有界的一元 JSON 消息、逐次调用 Guard 和显式配置变更。实例繁忙时返回 `BUSY`。进程因故障或调用取消而丢失后，可在当前修订上重新预览并应用目标配置来替换。
 
-Native 插件与宿主共享权限。子进程不是操作系统沙箱。由宿主决定信任哪些程序和环境。本版本尚未实现宿主资源授权、进程到宿主回调、自动重启、分布式发现、流式处理、WASM 或远程执行。
+Native 插件与宿主共享权限。子进程不是操作系统沙箱。由宿主决定信任哪些程序和环境。本版本尚未实现宿主资源授权、进程到宿主回调、自动重启、分布式发现和流式处理。
 
 [产品需求](docs/PRD_CN.md)、[架构设计](docs/ARCHITECTURE_CN.md)和[开发指南](docs/development_cn.md)描述了更广泛的目标。本版本将一些规划中的包合并实现。另见 [LICENSE](LICENSE) 和 [NOTICE](NOTICE)。

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"sort"
@@ -59,8 +60,14 @@ func Validate(d contract.Declaration) error {
 			seen[c] = true
 		}
 	}
-	if d.Mode == "process" && (len(d.Requires)+len(d.Optional) > 0) {
-		return fmt.Errorf("process v1 has no host callbacks")
+	if (d.Mode == "process" || d.Mode == "remote") && len(d.Requires)+len(d.Optional) > 0 {
+		return fmt.Errorf("%s v1 has no host callbacks", d.Mode)
+	}
+	if d.Mode == "remote" {
+		u, err := url.Parse(d.Entry)
+		if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || !nameRE.MatchString(d.DataClass) {
+			return fmt.Errorf("%s: remote requires an HTTPS endpoint without credentials, query or fragment and a data class", d.ID)
+		}
 	}
 	if len(d.Permissions) > 0 {
 		return fmt.Errorf("host resource grants are not available in v0.1")
@@ -99,6 +106,11 @@ func Build(data json.RawMessage, rev uint64, cat Catalog) (*Graph, error) {
 		if bytes.TrimSpace(c.Settings)[0] != '{' {
 			return nil, fmt.Errorf("%s.settings must be an object", id)
 		}
+		for cap, target := range c.Dependencies {
+			if target == "" || (!slices.Contains(d.Requires, cap) && !slices.Contains(d.Optional, cap)) {
+				return nil, fmt.Errorf("%s.dependencies: invalid target or undeclared capability %q", id, cap)
+			}
+		}
 		g.Nodes[id] = &Node{Config: c, Decl: d, Deps: map[contract.Capability]string{}}
 	}
 	explicit := map[Key]string{}
@@ -126,7 +138,13 @@ func Build(data json.RawMessage, rev uint64, cat Catalog) (*Graph, error) {
 		n := g.Nodes[id]
 		for _, cap := range slices.Concat(n.Decl.Requires, n.Decl.Optional) {
 			k := Key{n.Config.Scope, n.Config.Name, cap}
-			target, err := g.choose(k, explicit[k], slices.Contains(n.Decl.Optional, cap))
+			selected := n.Config.Dependencies[cap]
+			if selected == "" {
+				selected = explicit[k]
+			} else if explicit[k] != "" && explicit[k] != selected {
+				return nil, fmt.Errorf("%s.dependencies: conflicting binding for %s", id, cap)
+			}
+			target, err := g.choose(k, selected, slices.Contains(n.Decl.Optional, cap))
 			if err != nil {
 				return nil, err
 			}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -162,6 +163,12 @@ func (h *Host) Preview(ctx context.Context, data json.RawMessage) (contract.Plan
 				action = "replace"
 			}
 			p.Changes = append(p.Changes, fmt.Sprintf("%s %s (%s %s %s)", action, id, n.Decl.ID, n.Decl.Release, n.Decl.Mode))
+			for cap, target := range n.Deps {
+				p.Changes = append(p.Changes, fmt.Sprintf("inject %s %s -> %s", id, cap, target))
+			}
+		}
+		if n.Decl.Mode == "remote" {
+			p.Warnings = append(p.Warnings, fmt.Sprintf("%s: remote destination %s (data class %s)", id, n.Decl.Entry, n.Decl.DataClass))
 		}
 	}
 	for id := range h.active.slots {
@@ -205,6 +212,8 @@ func (h *Host) Apply(ctx context.Context, id string) (uint64, error) {
 		d := n.Decl
 		h.generation++
 		spec := contract.Spec{PluginID: d.ID, Release: d.Release, InstanceID: key, Generation: h.generation, Mode: d.Mode, EntryRef: d.Entry, Provides: slices.Clone(d.Provides), Settings: slices.Clone(n.Config.Settings)}
+		spec.Dependencies = maps.Clone(n.Deps)
+		spec.DataClass = d.DataClass
 		deps := map[contract.Capability]*slot{}
 		for cap, dep := range n.Deps {
 			deps[cap] = next.slots[dep]
@@ -217,7 +226,9 @@ func (h *Host) Apply(ctx context.Context, id string) (uint64, error) {
 		}
 		cancel()
 		if inst != nil {
-			next.slots[key] = newSlot(spec, inst)
+			next.slots[key] = &slot{spec: spec, inst: inst, caller: caller}
+		} else {
+			caller.revoked.Store(true)
 		}
 		if err != nil || inst == nil {
 			if err == nil {

@@ -20,7 +20,7 @@
 
 ### 2.1 仓库目录树
 
-当前仓库已包含宿主核心、Native/Process 运行时、v1 协议、Python SDK、示例和测试。以下目录树是目标布局，不代表当前源码树。Go 宿主和 Go 插件共用根目录的 Go 模块，Python SDK 独立打包。WASM 和 Remote 为可选扩展。
+当前仓库已包含宿主核心、Native、Process、Remote 和可选的 WASM 运行时、v1 协议、Python 及 TypeScript SDK、示例和测试。以下目录树是目标布局，不代表当前源码树。Go 宿主和 Go 插件共用根目录的 Go 模块，Python SDK 独立打包。参见[接入指南](runtimes_cn.md)。
 
 ```text
 wukor/
