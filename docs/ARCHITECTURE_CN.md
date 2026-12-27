@@ -16,7 +16,7 @@ Wukor 是嵌入 Go 应用的插件运行时。业务代码持有一个已绑定�
 
 ![Wukor Core 与四种运行时](imgs/wukor-plugin-topology.svg)
 
-**首个可交付版本**覆盖 Native 与 Process。用一个 Go 宿主和一个 Python 插件验证进程内外切换。WASM 和 Remote 保留独立的适配器边界。图中的 Node.js、wazero、Extism 与 gRPC 是可选实现示例。本文规定的是拟实现的行为，代码与协议样例见[开发指南](development_cn.md)。
+**首个可交付版本**覆盖 Native 与 Process。用一个 Go 宿主和 Python 或 TypeScript worker SDK 验证进程内外切换。WASM 和 Remote 保留独立的适配器边界。图中的 Node.js、wazero、Extism 与 gRPC 是可选实现示例。本文规定的是拟实现的行为，代码与协议样例见[开发指南](development_cn.md)。
 
 ### 1.1 主要技术选择
 
@@ -188,6 +188,8 @@ sequenceDiagram
 - 标准输入与输出只传协议帧，标准错误持续排空并限量保留脱敏摘要。握手核对本次启动标识、代次、插件标识、发布版本、协议和能力。随机关联标识用于识别过期响应，不能证明程序来源可信。
 - 独立读取循环处理响应，写入串行化且受时限限制。控制帧处理不应被业务处理器阻塞。派发后取消时先向调用方返回，再等待插件结束或终止该代进程。终态确认前不复用同一实例槽位。
 - 由一个监督者负责关闭和等待退出。正常关闭时停止新请求，发送停止帧，结束输入，排空输出与错误流后等待退出。若管道阻塞或超时，终止受管进程并关闭残留句柄，记录退出结果。不得把结束单个进程表述为已经清理整个进程树。
+
+TypeScript worker SDK 导出 `serve(pluginId, release, handlers, configure?)`。处理器接收已解码的 JSON 输入、实例设置和 `AbortSignal`；SDK 负责 v1 握手、有界 JSONL 帧、取消和停止确认。worker 的标准输出必须专用于协议帧。
 
 ### 6.3 WASM 与 Remote
 

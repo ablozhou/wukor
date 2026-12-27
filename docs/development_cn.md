@@ -156,8 +156,9 @@ wukor/
 | `internal/observe/` | `events.go` 管理有界事件队列和订阅，`diagnostics.go` 输出脱敏诊断、指标和调用结果 |
 | `runtime/native/` | `runtime.go` 从工厂创建实例，`instance.go` 处理进程内调用、取消及资源释放 |
 | `runtime/process/` | `runtime.go` 创建受管进程，`handshake.go` 核验身份和版本，`transport.go` 管理管道与请求关联，`supervisor.go` 统一处理退出、超时和回收 |
-| `protocol/v1/` | `spec.md` 记录第 5 节的消息约定，`frame.go` 声明帧类型，`codec.go` 校验编码和长度。Go 与 Python 测试共享正常和异常样本 |
+| `protocol/v1/` | `spec.md` 记录第 5 节的消息约定，`frame.go` 声明帧类型，`codec.go` 校验编码和长度。Go、Python 和 TypeScript 实现遵循相同的线协议 |
 | `sdk/python/` | `pyproject.toml` 定义构建与分发，`__init__.py` 导出公共接口，`plugin.py` 注册处理函数，`protocol.py` 编解码，`runner.py` 管理握手、请求和取消 |
+| `sdk/typescript/` | `package.json` 定义 Node.js 包，`src/index.ts` 导出 worker API，`src/protocol.ts` 限制并校验消息帧，`src/runner.ts` 管理握手、调用和取消 |
 | `examples/redact/` | `api/` 放业务输入输出约定。两个宿主复用同一组插件。`catalog.json` 对应第 4.1 节，`shared.json` 与 `split.json` 分别展示切换前后配置 |
 | `tests/conformance/` | `contract_test.go` 运行跨语言用例，`switch_test.go` 验证作用域切换，`failure_test.go` 使用故障子进程，`benchmark_test.go` 记录性能基线 |
 | `runtime/wasm/`、`runtime/remote/` | 扩展阶段分别实现模块执行和远程端点绑定。通过同一 Runtime 接口注册 |
@@ -166,7 +167,7 @@ wukor/
 
 - `contract` 仅依赖 Go 标准库。根包负责装配，具体运行时由宿主选择并注入。适配器不能反向导入根包或任何 `internal/` 包。
 - `internal/plan` 只处理输入快照。Manager 管理实例租用，Dispatcher 通过受限接口获取租用权。由根包连接二者，避免相互导入。
-- Go 运行时共用 `contract`。Process 额外使用 `protocol/v1`。Python SDK 按同一协议独立实现，协议样本以仓库内的 `protocol/v1/testdata/` 为准。
+- Go 运行时共用 `contract`。Process 额外使用 `protocol/v1`。Python 和 TypeScript SDK 按同一协议独立实现，协议样本以仓库内的 `protocol/v1/testdata/` 为准。
 - 各 Go 包的单元测试放在同目录的 `*_test.go`。跨包测试通过公开接口运行。测试专用进程在 `testdata/worker/` 下按需编译，输出到测试临时目录。
 - 示例里的业务类型、插件和配置不进入框架核心。两个 `main.go` 分别是可独立构建的示例入口，嵌入式宿主无需启动额外的 Wukor 服务。
 
@@ -178,7 +179,7 @@ wukor/
 | 2. 原生运行 | 根包、`internal/manager/`、`runtime/native/`、两个示例宿主与原生插件 | `go test ./...`，验证启动、回滚与共享引用 |
 | 3. 受控调用 | `internal/dispatch/`、`internal/observe/`、`wukor_test.go` | `go test ./internal/dispatch/... ./internal/observe/...` |
 | 4. 进程运行 | `protocol/v1/`、`runtime/process/`、故障测试进程及 `failure_test.go` | `go test ./protocol/v1/... ./runtime/process/... ./tests/conformance/...` |
-| 5. SDK 与发布验证 | `sdk/python/`、Python 示例、工作区配置、其余一致性测试、`.github/workflows/ci.yml` | 第 6.2 节的完整检查 |
+| 5. SDK 与发布验证 | `sdk/python/`、`sdk/typescript/`、插件示例、工作区配置、其余一致性测试、`.github/workflows/ci.yml` | 第 6.2 节的完整检查 |
 | 6. 可选扩展 | `runtime/wasm/`、`runtime/remote/` 及对应的适配器测试 | 分别复用第 6.1 节的能力一致性用例 |
 
 ## 3. Go 接口草案
@@ -434,13 +435,13 @@ for line in sys.stdin.buffer:
 | A08 | 两个示例宿主断网运行 | 同一插件包原样复用，无需管理服务 |
 | B01 | 只切换工作区 B，候选运行方式不支持 | 成功时 A 保持原绑定，失败时无静默切换 |
 | B02 | 错误会话、代次、协议、发布版本或能力 | 无配置和正文泄露，子进程已退出，旧绑定保留 |
-| B03 | 空字符串、中文、超限、取消、迟到响应 | Go 和 Python 结果及错误分类一致，每次调用只完成一次 |
+| B03 | 空字符串、中文、超限、取消、迟到响应 | Go、Python 和 TypeScript 结果及错误分类一致，每次调用只完成一次 |
 | B04 | 未响应、崩溃、半帧、错误 ID、停止超时 | 时限内返回，已派发无终态时报告 unknown，业务执行无自动重放 |
 | B05 | 三平台运行同一输入集并比较结果 | 记录 OS、Go、Python、协议版本、插件发布版本和差异 |
 
 ### 6.2 本地与持续集成检查
 
-有源码和测试后，从模块根执行以下命令。Windows、macOS、Linux 各运行一次正常测试。竞态检测在具备对应编译工具链的运行器上执行。Python SDK 使用 src 布局，运行测试前在项目虚拟环境中执行 `python -m pip install -e ./sdk/python`。
+有源码和测试后，从模块根执行以下命令。Windows、macOS、Linux 各运行一次正常测试。竞态检测在具备对应编译工具链的运行器上执行。Python SDK 使用 src 布局，运行测试前在项目虚拟环境中执行 `python -m pip install -e ./sdk/python`。TypeScript SDK 要求 Node.js 22.6 或更新版本。
 
 ```sh
 go test ./...
@@ -448,6 +449,10 @@ go vet ./...
 go test -race ./...
 go test -bench=. -benchmem ./...
 python -m unittest discover -s sdk/python/tests
+npm --prefix sdk/typescript install
+npm --prefix sdk/typescript run build
+npm --prefix sdk/typescript test
+npm --prefix sdk/typescript run typecheck
 ```
 
 性能报告分开记录冷启动、预热后的直接 Go 调用、Native 和 Process。使用同一份 1 KiB 与 64 KiB 载荷，记录并发度、样本数、p50、p95、吞吐、内存与退出耗时。分位数需要额外的计时采样，不能从单个平均耗时推断。发布前归档测试报告，并列出尚未运行的平台及原因。

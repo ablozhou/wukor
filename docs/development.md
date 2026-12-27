@@ -156,8 +156,9 @@ Section 3 presents public interfaces together for readability. During implementa
 | `internal/observe/` | `events.go` manages bounded event queues and subscriptions; `diagnostics.go` emits redacted diagnostics, metrics and call outcomes |
 | `runtime/native/` | `runtime.go` creates instances from factories; `instance.go` handles in-process calls, cancellation and resource release |
 | `runtime/process/` | `runtime.go` creates managed processes; `handshake.go` verifies identity and versions; `transport.go` manages pipes and request correlation; `supervisor.go` handles exit, timeout and reclamation |
-| `protocol/v1/` | `spec.md` documents the message contract in section 5; `frame.go` declares frame types; `codec.go` validates encoding and sizes. Go and Python tests share valid and invalid samples |
+| `protocol/v1/` | `spec.md` documents the message contract in section 5; `frame.go` declares frame types; `codec.go` validates encoding and sizes. Go, Python and TypeScript implementations follow the same wire contract |
 | `sdk/python/` | `pyproject.toml` defines build and distribution; `__init__.py` exports the public interface; `plugin.py` registers handlers; `protocol.py` encodes/decodes; `runner.py` manages handshake, calls and cancellation |
+| `sdk/typescript/` | `package.json` defines the Node.js package; `src/index.ts` exports the worker API; `src/protocol.ts` bounds and validates frames; `src/runner.ts` manages handshake, calls and cancellation |
 | `examples/redact/` | `api/` contains business input/output contracts. Both hosts reuse the same plugins. `catalog.json` corresponds to section 4.1; `shared.json` and `split.json` show configurations before and after switching |
 | `tests/conformance/` | `contract_test.go` runs cross-language cases; `switch_test.go` verifies scope switching; `failure_test.go` uses faulty subprocesses; `benchmark_test.go` records performance baselines |
 | `runtime/wasm/`, `runtime/remote/` | Extension phases implement module execution and remote endpoint binding separately. Register through the same Runtime interface |
@@ -166,7 +167,7 @@ Section 3 presents public interfaces together for readability. During implementa
 
 - `contract` depends only on the Go standard library. The root package assembles modules; the host selects and injects concrete runtimes. Adapters must not import the root package or any `internal/` package.
 - `internal/plan` operates only on input snapshots. Manager owns instance leases; Dispatcher obtains leases through a restricted interface. The root package connects them to avoid mutual imports.
-- Go runtimes share `contract`. Process additionally uses `protocol/v1`. The Python SDK implements the same protocol independently; shared protocol samples live in `protocol/v1/testdata/`.
+- Go runtimes share `contract`. Process additionally uses `protocol/v1`. The Python and TypeScript SDKs implement the same protocol independently; shared protocol samples live in `protocol/v1/testdata/`.
 - Unit tests for Go packages live beside the package in `*_test.go`. Cross-package tests use public interfaces. Test subprocesses under `testdata/worker/` are compiled as needed into temporary test directories.
 - Business types, plugins and configuration in examples do not belong in framework Core. The two `main.go` files are independently buildable example entry points; an embedded host does not need a separate Wukor service.
 
@@ -178,13 +179,17 @@ Section 3 presents public interfaces together for readability. During implementa
 | 2. Native runtime | Root package, `internal/manager/`, `runtime/native/`, two example hosts and native plugin | `go test ./...`; verify startup, rollback and shared references |
 | 3. Controlled calls | `internal/dispatch/`, `internal/observe/`, `wukor_test.go` | `go test ./internal/dispatch/... ./internal/observe/...` |
 | 4. Process runtime | `protocol/v1/`, `runtime/process/`, fault-test process and `failure_test.go` | `go test ./protocol/v1/... ./runtime/process/... ./tests/conformance/...` |
-| 5. SDK and release verification | `sdk/python/`, Python example, workspace configurations, remaining conformance tests and `.github/workflows/ci.yml` | Full checks in section 6.2 |
+| 5. SDK and release verification | `sdk/python/`, `sdk/typescript/`, plugin examples, workspace configurations, remaining conformance tests and `.github/workflows/ci.yml` | Full checks in section 6.2 |
 | 6. Optional extensions | `runtime/wasm/`, `runtime/remote/` and adapter tests | Reuse capability-conformance cases from section 6.1 |
 
 ## 3. Go interface draft
 
 The following code can compile independently as a `contract` package. Interfaces constrain call boundaries; configuration loading, policy implementations and concrete runtimes are omitted. Business code receives only `Caller`; application management code holds `Manager`. Deliver these separately.
 
+npm --prefix sdk/typescript install
+npm --prefix sdk/typescript run build
+npm --prefix sdk/typescript test
+npm --prefix sdk/typescript run typecheck
 ```go
 package contract
 

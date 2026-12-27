@@ -18,6 +18,8 @@
 
 Wukor 是可嵌入 Go 应用的插件宿主。调用方按版本化能力（如 `text.redact@1`）发起请求，工作区绑定选择链接到宿主的 Go 实现或由宿主管理的本地进程。启动失败时，原有修订仍可使用。
 
+![Wukor Core 与四种运行时](docs/imgs/wukor-plugin-topology.svg)
+
 ## 1. 运行示例
 
 需要 Go 1.22 或更新版本。进程示例和集成测试还要求 PATH 中有 Python 3.10 或更新版本。请从仓库根目录运行。不需要外部服务、Go 模块下载或安装 Python 包。
@@ -62,9 +64,11 @@ r := caller.Call(ctx, "text.redact@1", json.RawMessage(`{"text":"ref=1234"}`))
 - Guard 在派发前按顺序执行。拒绝的请求不会到达处理器。`Events()` 是有界、尽力而为的单读者通道，不包含载荷，并在宿主生命周期内保持打开。`Instances()` 报告当前代次和运行方式。可用 `DroppedEvents()` 查询因事件缓冲区已满而丢弃的事件数。
 - 同时检查 `Outcome` 和 `Code`。结果未知时，操作可能已产生副作用。Wukor 不会自动重放请求。
 
-## 3. 编写 Python 插件
+## 3. 编写进程插件
 
 参见 [mask.py](examples/redact/plugins/python/mask.py)。示例将 PYTHONPATH 指向本地 SDK。独立使用时，可在隔离环境中安装 `sdk/python`。处理器会收到已解码的 JSON 输入、实例设置和取消事件。标准输出必须专用于 [v1 协议](protocol/v1/spec_CN.md)。
+
+TypeScript SDK 位于 `sdk/typescript`。运行 `npm --prefix sdk/typescript install` 和 `npm --prefix sdk/typescript run build` 构建。其 `serve` 函数接收能力处理器；处理器会收到已解码的输入、实例设置和 `AbortSignal`。标准输出必须专用于协议帧，需要 Node.js 22.6 或更新版本。
 
 ## 4. 验证
 
@@ -72,6 +76,8 @@ r := caller.Call(ctx, "text.redact@1", json.RawMessage(`{"text":"ref=1234"}`))
 go test ./...
 go vet ./...
 python -m unittest discover -s sdk/python/tests -v
+npm --prefix sdk/typescript test
+npm --prefix sdk/typescript run typecheck
 ```
 
 CI 配置覆盖 Windows、macOS 和 Linux。在支持 cgo 且装有 C 编译器的系统上，还应运行 `go test -race ./...`。

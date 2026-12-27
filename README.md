@@ -18,6 +18,8 @@
 
 Wukor is an embeddable Go plugin host. A caller requests a versioned capability such as `text.redact@1`. Workspace bindings select a linked Go implementation or a managed local process. A failed startup leaves the previous revision available.
 
+![Wukor Core and four runtime types](docs/imgs/wukor-plugin-topology.svg)
+
 ## 1. Run the example
 
 Use Go 1.22 or newer. The process example and integration tests require Python 3.10 or newer on PATH. Run from the repository root. No external service, Go module download or Python package installation is required.
@@ -62,9 +64,11 @@ r := caller.Call(ctx, "text.redact@1", json.RawMessage(`{"text":"ref=1234"}`))
 - Guards run in order before dispatch. A denied request never reaches the handler. `Events()` is a bounded best-effort channel for a single reader. It omits payloads and stays open for the lifetime of the host. `DroppedEvents()` reports events discarded when the buffer is full. `Instances()` reports the active generation and runtime.
 - Check `Outcome` as well as `Code`. An unknown outcome may already have produced side effects. Wukor does not replay it.
 
-## 3. Write a Python plugin
+## 3. Write a process plugin
 
 See [mask.py](examples/redact/plugins/python/mask.py). The example sets PYTHONPATH to the local SDK. For standalone use install `sdk/python` in an isolated environment. A handler receives the decoded JSON input, instance settings and a cancellation event. Keep stdout exclusively for the [v1 protocol](protocol/v1/spec.md).
+
+The TypeScript SDK is in `sdk/typescript`. Build it with `npm --prefix sdk/typescript install` and `npm --prefix sdk/typescript run build`. Its `serve` function accepts capability handlers that receive decoded input, settings and an `AbortSignal`; stdout remains reserved for protocol frames. Node.js 22.6 or newer is required.
 
 ## 4. Verify
 
@@ -72,6 +76,8 @@ See [mask.py](examples/redact/plugins/python/mask.py). The example sets PYTHONPA
 go test ./...
 go vet ./...
 python -m unittest discover -s sdk/python/tests -v
+npm --prefix sdk/typescript test
+npm --prefix sdk/typescript run typecheck
 ```
 
 CI is configured for Windows, macOS and Linux. On a supported system with cgo and a C compiler, also run `go test -race ./...`.

@@ -16,7 +16,7 @@ Wukor is a plugin runtime embedded in a Go application. Business code holds a ca
 
 ![Wukor Core and four runtime types](imgs/wukor-plugin-topology.svg)
 
-The **first deliverable** covers Native and Process. A Go host and a Python plugin verify switching between in-process and out-of-process implementations. WASM and Remote retain separate adapter boundaries. Node.js, wazero, Extism and gRPC in the diagram are optional implementation examples. This document describes intended behavior; code and protocol examples are in the [Development Guide](development.md).
+The **first deliverable** covers Native and Process. A Go host and the Python or TypeScript worker SDK verify switching between in-process and out-of-process implementations. WASM and Remote retain separate adapter boundaries. Node.js, wazero, Extism and gRPC in the diagram are optional implementation examples. This document describes intended behavior; code and protocol examples are in the [Development Guide](development.md).
 
 ### 1.1 Major design choices
 
@@ -188,6 +188,8 @@ Recoverable panics are caught in the call goroutine, recorded as redacted diagno
 - Standard input and output carry protocol frames only. Continuously drain stderr and retain only a limited, redacted summary. The handshake verifies startup identity, generation, plugin ID, release, protocol and capabilities. A random correlation value identifies stale responses but does not prove executable provenance.
 - Use an independent read loop for responses and serialize writes with deadlines. Control frames must not be blocked by business handlers. On cancellation after dispatch, return to the caller first, then wait for the plugin or terminate that generation. Do not reuse the instance slot before a terminal state is confirmed.
 - One supervisor owns shutdown and process waiting. On normal shutdown, stop new calls, send the stop frame, close input, drain output and stderr, then wait for exit. On blocked pipes or timeout, terminate the managed process, close remaining handles and record the exit. Do not claim that terminating one process also cleans up its process tree.
+
+The TypeScript worker SDK exposes `serve(pluginId, release, handlers, configure?)`. Handlers receive decoded JSON input, instance settings and an `AbortSignal`; the SDK owns the v1 handshake, bounded JSONL framing, cancellation and stop acknowledgement. Worker code must keep stdout exclusively for protocol frames.
 
 ### 6.3 WASM and Remote
 
