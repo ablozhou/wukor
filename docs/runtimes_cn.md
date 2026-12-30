@@ -2,15 +2,15 @@
 
 [English](runtimes.md)
 
-应用只调用 `wrap@1`。宿主给 wrapper 注入 `echo@1`，目标是 cloud。插件之间的调用也经过 Guard。宿主负责加载已批准的模块字节 `moduleBytes` 和凭据 `serviceToken`，将以下注册项和 Guard 一起传给 `wukor.New`。入口、凭据和数据类别不能由实例配置覆盖。
+应用只调用 `wrap.v1`。宿主给 wrapper 注入 `echo.v1`，目标是 cloud。插件之间的调用也经过 Guard。宿主负责加载已批准的模块字节 `moduleBytes` 和凭据 `serviceToken`，将以下注册项和 Guard 一起传给 `wukor.New`。入口、凭据和数据类别不能由实例配置覆盖。
 
 ```go
 plugins := []wukor.Registration{
     {
         Plugin: contract.Declaration{
             ID: "wrap", Release: "1", Mode: "wasm", Entry: "wrap.wasm",
-            Provides: []contract.Capability{"wrap@1"},
-            Requires: []contract.Capability{"echo@1"},
+            Provides: []contract.Capability{"wrap.v1"},
+            Requires: []contract.Capability{"echo.v1"},
         },
         Runtime: wasm.Runtime{Module: moduleBytes},
         Scopes: []string{"/app"},
@@ -19,7 +19,7 @@ plugins := []wukor.Registration{
         Plugin: contract.Declaration{
             ID: "echo", Release: "1", Mode: "remote",
             Entry: "https://plugins.example.org/echo", DataClass: "public",
-            Provides: []contract.Capability{"echo@1"},
+            Provides: []contract.Capability{"echo.v1"},
         },
         Runtime: remote.Runtime{Token: serviceToken},
         Scopes: []string{"/app"},
@@ -32,18 +32,18 @@ plugins := []wukor.Registration{
   "revision": 0,
   "instances": [
     {"scope":"/app","name":"wrapper","plugin":"wrap","release":"1",
-     "dependencies":{"echo@1":"/app#cloud"}},
+     "dependencies":{"echo.v1":"/app#cloud"}},
     {"scope":"/app","name":"cloud","plugin":"echo","release":"1"}
   ],
   "bindings": [
-    {"scope":"/app","consumer":"client","capability":"wrap@1"}
+    {"scope":"/app","consumer":"client","capability":"wrap.v1"}
   ]
 }
 ```
 
 `dependencies` 的键必须出现在插件的 `Requires` 或 `Optional` 声明中。指定的实例必须可见且提供该版本的能力。省略目标时，宿主沿用已有的同名绑定，或选择唯一可见的提供者。未满足的可选依赖会出现在预览警告中。显式目标失效、声明冲突和依赖环会阻止启动。私有选择不会为应用创建调用入口。
 
-Preview 列出注入关系和远程目的地。Apply 先启动提供者，再创建消费者。切换失败时旧版本继续服务。旧消费者退出后，其 Caller 失效。Native 工厂使用 `deps.Call(ctx, "echo@1", req.Input)` 调用依赖，可从 `spec.Dependencies` 查询实际绑定。Process 和 Remote v1 只能提供能力，不能回调宿主。
+Preview 列出注入关系和远程目的地。Apply 先启动提供者，再创建消费者。切换失败时旧版本继续服务。旧消费者退出后，其 Caller 失效。Native 工厂使用 `deps.Call(ctx, "echo.v1", req.Input)` 调用依赖，可从 `spec.Dependencies` 查询实际绑定。Process 和 Remote v1 只能提供能力，不能回调宿主。
 
 ## 2. WASM v1
 
@@ -57,12 +57,12 @@ Preview 列出注入关系和远程目的地。Apply 先启动提供者，再创
 (module
   (import "wukor" "call" (func $call (param i32 i32 i32 i32 i32 i32) (result i32)))
   (memory (export "memory") 16)
-  (data (i32.const 262144) "echo@1")
+  (data (i32.const 262144) "echo.v1")
   (func (export "wukor_buffer") (result i32) i32.const 262160)
   (func (export "wukor_invoke_v1")
     (param i32 i32 i32 i32 i32 i32) (result i64)
     (local $n i32)
-    i32.const 262144 i32.const 6
+    i32.const 262144 i32.const 7
     local.get 2 local.get 3
     i32.const 0 i32.const 262144
     call $call local.tee $n
@@ -81,8 +81,8 @@ Preview 列出注入关系和远程目的地。Apply 先启动提供者，再创
 同一 URL 的 GET 返回描述，POST 发送调用并获得结果。三行依次表示握手响应、调用请求、调用响应。
 
 ```jsonl
-{"wire":1,"plugin":"echo","release":"1","provides":["echo@1"]}
-{"id":"r1","capability":"echo@1","timeout_ms":2000,"input":42}
+{"wire":1,"plugin":"echo","release":"1","provides":["echo.v1"]}
+{"id":"r1","capability":"echo.v1","timeout_ms":2000,"input":42}
 {"id":"r1","code":"OK","output":42}
 ```
 
@@ -101,7 +101,7 @@ Preview 列出注入关系和远程目的地。Apply 先启动提供者，再创
     {"scope":"/app","name":"sync","plugin":"example.filesync","release":"1.0.0","lazy":true}
   ],
   "bindings": [
-    {"scope":"/app","consumer":"client","capability":"file.sync@1"}
+    {"scope":"/app","consumer":"client","capability":"file.sync.v1"}
   ]
 }
 ```

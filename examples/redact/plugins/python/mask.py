@@ -8,4 +8,4 @@ def mask(data, settings, cancelled):
 
 
 if __name__ == "__main__":
-    serve("example.mask-py", "1.0.0", {"text.redact@1": mask})
+    serve("example.mask-py", "1.0.0", {"text.redact.v1": mask})

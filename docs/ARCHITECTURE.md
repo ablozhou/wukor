@@ -62,7 +62,7 @@ flowchart TB
 | Object | Example identifier | Rule |
 | --- | --- | --- |
 | Plugin release | `example.mask-go`, `1.2.0` | Uniquely identifies a trusted implementation. Installation and approval are performed by the host |
-| Capability | `text.redact@1` | Exact major-version matching. The capability owner defines input, output and error contracts |
+| Capability | `text.redact.v1` | Exact major-version matching. The capability owner defines input, output and error contracts |
 | Communication protocol | `wire=1` | Used only between processes. The capability set is also checked after a successful handshake |
 | Scope | `/app/workspaces/b` | The host creates an unforgeable internal handle; the path is only for configuration and diagnostics |
 | Instance | `/app/workspaces/b + mask` | Names are unique within a scope. One release may have multiple configured instances |

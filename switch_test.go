@@ -31,9 +31,9 @@ func TestSwitchWhileBusy(t *testing.T) {
 	h := start(t, reg, allow)
 	c := h.Caller("/s", "user")
 	result := make(chan contract.Result, 1)
-	go func() { result <- c.Call(ctx, "foo@1", []byte("{}")) }()
+	go func() { result <- c.Call(ctx, "foo.v1", []byte("{}")) }()
 	<-entered
-	p, err := h.Preview(ctx, []byte(`{"revision":1,"instances":[{"scope":"/s","name":"next","plugin":"plugin","release":"1"}],"bindings":[{"scope":"/s","consumer":"user","capability":"foo@1"}]}`))
+	p, err := h.Preview(ctx, []byte(`{"revision":1,"instances":[{"scope":"/s","name":"next","plugin":"plugin","release":"1"}],"bindings":[{"scope":"/s","consumer":"user","capability":"foo.v1"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestSwitchWhileBusy(t *testing.T) {
 	for h.Revision() != 2 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	newer := c.Call(ctx, "foo@1", []byte("{}"))
+	newer := c.Call(ctx, "foo.v1", []byte("{}"))
 	close(release)
 	older := <-result
 	if err := <-applied; err != nil {
@@ -58,11 +58,11 @@ func TestInjectedDependency(t *testing.T) {
 	provider := registration(func(_ context.Context, q contract.Request) (json.RawMessage, error) { return q.Input, nil })
 	consumer := registration(nil)
 	consumer.Plugin.ID = "client"
-	consumer.Plugin.Provides = []contract.Capability{"wrap@1"}
-	consumer.Plugin.Requires = []contract.Capability{"foo@1"}
+	consumer.Plugin.Provides = []contract.Capability{"wrap.v1"}
+	consumer.Plugin.Requires = []contract.Capability{"foo.v1"}
 	consumer.Runtime = native.Factory(func(_ context.Context, _ contract.Spec, deps contract.Caller) (contract.Instance, error) {
 		return native.Handler(func(ctx context.Context, r contract.Request) (json.RawMessage, error) {
-			result := deps.Call(ctx, "foo@1", r.Input)
+			result := deps.Call(ctx, "foo.v1", r.Input)
 			return result.Output, nil
 		}), nil
 	})
@@ -71,7 +71,7 @@ func TestInjectedDependency(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.Close(ctx)
-	p, err := h.Preview(ctx, []byte(`{"revision":0,"instances":[{"scope":"/s","name":"one","plugin":"client","release":"1"},{"scope":"/s","name":"two","plugin":"plugin","release":"1"}],"bindings":[{"scope":"/s","consumer":"user","capability":"wrap@1"}]}`))
+	p, err := h.Preview(ctx, []byte(`{"revision":0,"instances":[{"scope":"/s","name":"one","plugin":"client","release":"1"},{"scope":"/s","name":"two","plugin":"plugin","release":"1"}],"bindings":[{"scope":"/s","consumer":"user","capability":"wrap.v1"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,10 +79,10 @@ func TestInjectedDependency(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := h.Caller("/s", "user")
-	if r := c.Call(ctx, "wrap@1", []byte("42")); string(r.Output) != "42" {
+	if r := c.Call(ctx, "wrap.v1", []byte("42")); string(r.Output) != "42" {
 		t.Fatal(r)
 	}
-	if r := c.Call(ctx, "foo@1", []byte("42")); r.Outcome != contract.NotSent {
+	if r := c.Call(ctx, "foo.v1", []byte("42")); r.Outcome != contract.NotSent {
 		t.Fatal(r)
 	}
 }

@@ -22,13 +22,13 @@
     {
       "scope": "/app/a",
       "consumer": "exporter",
-      "capability": "text.redact@1",
+      "capability": "text.redact.v1",
       "target": "/app#shared"
     },
     {
       "scope": "/app/b",
       "consumer": "exporter",
-      "capability": "text.redact@1",
+      "capability": "text.redact.v1",
       "target": "/app/b#python"
     }
   ]

@@ -16,7 +16,9 @@
   <a href="docs/development.md"><img src="https://img.shields.io/badge/Developer-Guide-teal.svg" alt="Developer Guide"></a>
 </p>
 
-Wukor is an embeddable Go plugin host. A caller requests a versioned capability such as `text.redact@1`. Workspace bindings select linked Go code, a managed local process, an in-process WASM module or an HTTPS service. Import only the adapters and plugins you use.
+Wukor is an embeddable Go plugin host. A caller requests a versioned capability such as `text.redact.v1`. Workspace bindings select linked Go code, a managed local process, an in-process WASM module or an HTTPS service. Import only the adapters and plugins you use.
+
+The optional [NATS plugin](plugins/nats) supports live messaging and offline delivery via JetStream. Loomex can classify and publish new Astarex sources or save drafts for review. Other subscribers can consume the same events independently.
 
 The [standalone file sync module](examples/filesync) demonstrates a single native plugin. Set `"lazy": true` on its instance to defer startup until the first authorized call. See [on-demand loading and distribution](docs/runtimes.md#4-on-demand-loading-and-distribution).
 
@@ -59,7 +61,7 @@ if _, err = host.Apply(ctx, p.ID); err != nil {
     return err
 }
 caller := host.Caller("/app/b", "exporter")
-r := caller.Call(ctx, "text.redact@1", json.RawMessage(`{"text":"ref=1234"}`))
+r := caller.Call(ctx, "text.redact.v1", json.RawMessage(`{"text":"ref=1234"}`))
 ```
 
 - Always call `host.Close` during shutdown. Use `CloseScope` to remove a scope and its descendants.
@@ -78,7 +80,7 @@ The TypeScript SDK is in `sdk/typescript`. Build it with `npm --prefix sdk/types
 
 ## 4. Inject dependencies and select runtimes
 
-Declare dependencies in `Declaration.Requires` and `Optional`. The planner selects a unique visible provider. When several match, set `"dependencies":{"echo@1":"/app#cloud"}` on the consuming instance. This selection stays private. The application gets only the routes listed in `bindings`.
+Declare dependencies in `Declaration.Requires` and `Optional`. The planner selects a unique visible provider. When several match, set `"dependencies":{"echo.v1":"/app#cloud"}` on the consuming instance. This selection stays private. The application gets only the routes listed in `bindings`.
 
 Native factories receive a scoped caller and a snapshot of available providers in `Spec.Dependencies`. WASM guests can call providers through `wukor.call`. Process and Remote v1 can supply capabilities but cannot call back into the host.
 

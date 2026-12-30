@@ -20,6 +20,7 @@ export type Configure = (
 ) => JsonObject | Promise<JsonObject>;
 
 const MAX_TIMER_DELAY = 2_147_483_647;
+const CAPABILITY = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.v[1-9][0-9]*$/;
 
 function isJsonObject(value: unknown): value is JsonObject {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -66,6 +67,11 @@ export async function serve(
   }
 
   const capabilities = Object.keys(handlers).sort();
+  for (const name of capabilities) {
+    if (!CAPABILITY.test(name)) {
+      throw new Error(`invalid capability ${name}, expected name.v1`);
+    }
+  }
   const frames = readFrames(stdin)[Symbol.asyncIterator]();
   const hello = await nextFrame(frames);
   const session = requireString(hello.session, "session");

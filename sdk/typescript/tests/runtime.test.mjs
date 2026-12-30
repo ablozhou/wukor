@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
+import { serve } from "../src/index.ts";
 
 const workerPath = fileURLToPath(new URL("./worker.mjs", import.meta.url));
 
@@ -54,11 +55,17 @@ async function handshake(worker) {
     release: "1.0.0",
     session: "test-session",
     generation: 3,
-    provides: ["test.echo@1", "test.large@1", "test.wait@1"],
+    provides: ["test.echo.v1", "test.large.v1", "test.wait.v1"],
   });
   send(worker.child, { type: "configure", settings: { prefix: "✓" } });
   assert.deepEqual(await receive(worker), { type: "configured" });
 }
+
+test("rejects invalid capabilities before the handshake", async () => {
+  for (const name of ["echo@1", "echo", ".v1", "echoXv1", "echo.v0", "echo.v01", "echo.v1.0", "echo.v1\n"]) {
+    await assert.rejects(serve("demo", "1.0.0", { [name]: () => null }), /invalid capability/);
+  }
+});
 
 test("handshakes, handles JSON calls, cancels, and stops", async () => {
   const worker = await startWorker();
@@ -68,7 +75,7 @@ test("handshakes, handles JSON calls, cancels, and stops", async () => {
     send(worker.child, {
       type: "call",
       id: "echo-1",
-      capability: "test.echo@1",
+      capability: "test.echo.v1",
       timeout_ms: 1000,
       input: { text: "中文\n" },
     });
@@ -82,7 +89,7 @@ test("handshakes, handles JSON calls, cancels, and stops", async () => {
     send(worker.child, {
       type: "call",
       id: "wait-1",
-      capability: "test.wait@1",
+      capability: "test.wait.v1",
       timeout_ms: 5000,
       input: null,
     });
@@ -96,7 +103,7 @@ test("handshakes, handles JSON calls, cancels, and stops", async () => {
     send(worker.child, {
       type: "call",
       id: "wait-timeout",
-      capability: "test.wait@1",
+      capability: "test.wait.v1",
       timeout_ms: 20,
       input: null,
     });
@@ -109,7 +116,7 @@ test("handshakes, handles JSON calls, cancels, and stops", async () => {
     send(worker.child, {
       type: "call",
       id: "large-1",
-      capability: "test.large@1",
+      capability: "test.large.v1",
       timeout_ms: 1000,
       input: null,
     });

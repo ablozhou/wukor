@@ -32,7 +32,7 @@ func TestRemoteFaults(t *testing.T) {
 					return
 				}
 				if r.Method == "GET" {
-					io.WriteString(w, `{"wire":1,"plugin":"demo","release":"1","provides":["echo@1"]}`)
+					io.WriteString(w, `{"wire":1,"plugin":"demo","release":"1","provides":["echo.v1"]}`)
 					return
 				}
 				calls.Add(1)
@@ -53,7 +53,7 @@ func TestRemoteFaults(t *testing.T) {
 			roots := x509.NewCertPool()
 			roots.AddCert(server.Certificate())
 			rt := Runtime{RootCAs: roots, Token: "bad"}
-			s := contract.Spec{Mode: "remote", PluginID: "demo", Release: "1", Provides: []contract.Capability{"echo@1"}, EntryRef: server.URL, DataClass: "public"}
+			s := contract.Spec{Mode: "remote", PluginID: "demo", Release: "1", Provides: []contract.Capability{"echo.v1"}, EntryRef: server.URL, DataClass: "public"}
 			ctx := context.Background()
 			if _, err := rt.Start(ctx, s, nil); err == nil {
 				t.Fatal("bad token accepted")
@@ -66,7 +66,7 @@ func TestRemoteFaults(t *testing.T) {
 			defer i.Stop(ctx)
 			limited, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
 			defer cancel()
-			q := contract.Request{ID: "req", Capability: "echo@1", Input: []byte("1")}
+			q := contract.Request{ID: "req", Capability: "echo.v1", Input: []byte("1")}
 			r := i.Invoke(limited, q)
 			if r.Code != tc.code || r.Outcome != contract.Unknown || calls.Load() != 1 {
 				t.Fatal(r, calls.Load())

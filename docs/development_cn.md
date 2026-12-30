@@ -12,7 +12,7 @@
 
 ## 1. 第一条可运行路径
 
-先实现一个 Go 宿主。工作区 A 和 B 起初共享进程内的 `text.redact@1`。为 B 启用 Python 子进程，预览变更，检查权限和兼容性，最后发布新绑定。业务调用代码保持不变。若 Python 握手失败，两个工作区继续使用原实现。
+先实现一个 Go 宿主。工作区 A 和 B 起初共享进程内的 `text.redact.v1`。为 B 启用 Python 子进程，预览变更，检查权限和兼容性，最后发布新绑定。业务调用代码保持不变。若 Python 握手失败，两个工作区继续使用原实现。
 
 用合成文本验证。每一段连续 ASCII 数字替换为一个 `[MASK]`，其他字符保持不变。示例只检验接口一致性。完整实现需要下文的生命周期、权限和故障测试。
 
@@ -283,12 +283,12 @@ type Guard interface {
   "catalog": [
     {
       "id": "example.mask-go", "release": "1.0.0", "mode": "native",
-      "entry": "builtin.mask", "provides": ["text.redact@1"],
+      "entry": "builtin.mask", "provides": ["text.redact.v1"],
       "requires": [], "optional": [], "permissions": []
     },
     {
       "id": "example.mask-py", "release": "1.0.0", "mode": "process",
-      "entry": "python.mask", "provides": ["text.redact@1"],
+      "entry": "python.mask", "provides": ["text.redact.v1"],
       "requires": [], "optional": [], "permissions": []
     }
   ]
@@ -313,11 +313,11 @@ type Guard interface {
   "bindings": [
     {
       "scope": "/app/a", "consumer": "exporter",
-      "capability": "text.redact@1", "target": "/app#shared"
+      "capability": "text.redact.v1", "target": "/app#shared"
     },
     {
       "scope": "/app/b", "consumer": "exporter",
-      "capability": "text.redact@1", "target": "/app/b#python"
+      "capability": "text.redact.v1", "target": "/app/b#python"
     }
   ]
 }
@@ -359,10 +359,10 @@ type Guard interface {
 
 ```jsonl
 {"type":"hello","wire":1,"session":"s7","instance":"/app/b#python","generation":1}
-{"type":"ready","wire":1,"session":"s7","generation":1,"plugin":"example.mask-py","release":"1.0.0","provides":["text.redact@1"]}
+{"type":"ready","wire":1,"session":"s7","generation":1,"plugin":"example.mask-py","release":"1.0.0","provides":["text.redact.v1"]}
 {"type":"configure","settings":{}}
 {"type":"configured"}
-{"type":"call","id":"r1","capability":"text.redact@1","timeout_ms":8000,"input":{"text":"ref=1234"}}
+{"type":"call","id":"r1","capability":"text.redact.v1","timeout_ms":8000,"input":{"text":"ref=1234"}}
 {"type":"result","id":"r1","code":"OK","output":{"text":"ref=[MASK]"}}
 {"type":"stop"}
 {"type":"stopped"}
@@ -396,10 +396,10 @@ for line in sys.stdin.buffer:
     if kind == "hello" and msg["wire"] == 1:
         send({"type": "ready", "wire": 1, "session": msg["session"],
               "generation": msg["generation"], "plugin": "example.mask-py",
-              "release": "1.0.0", "provides": ["text.redact@1"]})
+              "release": "1.0.0", "provides": ["text.redact.v1"]})
     elif kind == "configure":
         send({"type": "configured"})
-    elif kind == "call" and msg["capability"] == "text.redact@1":
+    elif kind == "call" and msg["capability"] == "text.redact.v1":
         value = re.sub(r"[0-9]+", "[MASK]", msg["input"]["text"])
         send({"type": "result", "id": msg["id"], "code": "OK",
               "output": {"text": value}})

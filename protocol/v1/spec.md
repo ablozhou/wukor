@@ -16,16 +16,18 @@ Each managed process has a private pair of pipes. UTF-8 JSON objects end with LF
 
 The host sends hello. The worker echoes the wire version, random session and generation in ready, together with the exact approved plugin ID, release and capability set. Only after validation does the host send configure. The worker replies configured. An invalid or incomplete handshake fails activation.
 
+Every capability in `ready.provides` and `call.capability` must end in `.v` followed by a positive decimal major version without leading zeros. For example, `text.redact.v1` and `text.redact.v2` are distinct capabilities. The host matches the full identifier exactly. There is no implicit version. The plugin release and wire version are independent of the capability version.
+
 ## 3. Calls
 
 In the following transcript the host sends odd-numbered lines. The session is abbreviated.
 
 ```jsonl
 {"type":"hello","wire":1,"session":"s7","instance":"/app/b#python","generation":1}
-{"type":"ready","wire":1,"session":"s7","generation":1,"plugin":"example.mask-py","release":"1.0.0","provides":["text.redact@1"]}
+{"type":"ready","wire":1,"session":"s7","generation":1,"plugin":"example.mask-py","release":"1.0.0","provides":["text.redact.v1"]}
 {"type":"configure","settings":{}}
 {"type":"configured"}
-{"type":"call","id":"r1","capability":"text.redact@1","timeout_ms":8000,"input":{"text":"ref=1234"}}
+{"type":"call","id":"r1","capability":"text.redact.v1","timeout_ms":8000,"input":{"text":"ref=1234"}}
 {"type":"result","id":"r1","code":"OK","output":{"text":"ref=[MASK]"}}
 {"type":"stop"}
 {"type":"stopped"}

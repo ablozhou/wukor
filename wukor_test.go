@@ -17,10 +17,10 @@ import (
 
 var ctx = context.Background()
 var allow = contract.GuardFunc(func(context.Context, contract.CallMeta) error { return nil })
-var config = []byte(`{"revision":0,"instances":[{"scope":"/s","name":"x","plugin":"plugin","release":"1"}],"bindings":[{"scope":"/s","consumer":"user","capability":"foo@1"}]}`)
+var config = []byte(`{"revision":0,"instances":[{"scope":"/s","name":"x","plugin":"plugin","release":"1"}],"bindings":[{"scope":"/s","consumer":"user","capability":"foo.v1"}]}`)
 
 func registration(handler native.Handler) wukor.Registration {
-	return wukor.Registration{Plugin: contract.Declaration{ID: "plugin", Release: "1", Mode: "native", Entry: "native", Provides: []contract.Capability{"foo@1"}},
+	return wukor.Registration{Plugin: contract.Declaration{ID: "plugin", Release: "1", Mode: "native", Entry: "native", Provides: []contract.Capability{"foo.v1"}},
 		Runtime: native.Factory(func(context.Context, contract.Spec, contract.Caller) (contract.Instance, error) { return handler, nil }), Scopes: []string{"/s"}}
 }
 func start(t *testing.T, reg wukor.Registration, guards ...contract.Guard) *wukor.Host {
@@ -43,6 +43,18 @@ func start(t *testing.T, reg wukor.Registration, guards ...contract.Guard) *wuko
 	}
 	return h
 }
+func TestExactCapabilityVersion(t *testing.T) {
+	reg := registration(func(context.Context, contract.Request) (json.RawMessage, error) {
+		return json.RawMessage("42"), nil
+	})
+	caller := start(t, reg, allow).Caller("/s", "user")
+	for cap, code := range map[contract.Capability]string{"foo@1": "INVALID_INPUT", "foo.v2": "UNAVAILABLE", "foo.v1": "OK"} {
+		if r := caller.Call(ctx, cap, []byte("{}")); r.Code != code || (code != "OK" && r.Outcome != contract.NotSent) {
+			t.Errorf("call %q: %+v", cap, r)
+		}
+	}
+}
+
 func TestGuard(t *testing.T) {
 	var runs atomic.Int32
 	reg := registration(func(context.Context, contract.Request) (json.RawMessage, error) { runs.Add(1); return nil, nil })
@@ -52,7 +64,7 @@ func TestGuard(t *testing.T) {
 	deny := contract.GuardFunc(func(context.Context, contract.CallMeta) error { return errors.New("no") })
 	late := contract.GuardFunc(func(context.Context, contract.CallMeta) error { runs.Add(1); return nil })
 	h := start(t, reg, deny, late)
-	result := h.Caller("/s", "user").Call(ctx, "foo@1", []byte(`{"secret":"example"}`))
+	result := h.Caller("/s", "user").Call(ctx, "foo.v1", []byte(`{"secret":"example"}`))
 	if result.Code != "DENIED" || result.Outcome != contract.NotSent || runs.Load() != 0 {
 		t.Fatal(result)
 	}
@@ -68,7 +80,7 @@ func TestGuardDeadline(t *testing.T) {
 	h := start(t, reg, contract.GuardFunc(func(context.Context, contract.CallMeta) error { <-block; return nil }))
 	limited, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
 	defer cancel()
-	result := h.Caller("/s", "user").Call(limited, "foo@1", []byte("{}"))
+	result := h.Caller("/s", "user").Call(limited, "foo.v1", []byte("{}"))
 	close(block)
 	if result.Code != "DEADLINE" || result.Outcome != contract.NotSent {
 		t.Fatal(result)
@@ -85,7 +97,7 @@ func TestDroppedEventsCounted(t *testing.T) {
 	h := start(t, reg, allow)
 	caller := h.Caller("/s", "user")
 	for range 130 {
-		if result := caller.Call(ctx, "foo@1", []byte("{}")); result.Code != "OK" {
+		if result := caller.Call(ctx, "foo.v1", []byte("{}")); result.Code != "OK" {
 			t.Fatal(result)
 		}
 	}
@@ -104,12 +116,12 @@ func TestBusyAndIsolation(t *testing.T) {
 	h := start(t, reg, allow)
 	c := h.Caller("/s", "user")
 	done := make(chan contract.Result, 1)
-	go func() { done <- c.Call(ctx, "foo@1", []byte("{}")) }()
+	go func() { done <- c.Call(ctx, "foo.v1", []byte("{}")) }()
 	<-entered
-	if r := c.Call(ctx, "foo@1", []byte("{}")); r.Code != "BUSY" {
+	if r := c.Call(ctx, "foo.v1", []byte("{}")); r.Code != "BUSY" {
 		t.Fatal(r)
 	}
-	if r := h.Caller("/s/other", "user").Call(ctx, "foo@1", []byte("{}")); r.Code != "UNAVAILABLE" {
+	if r := h.Caller("/s/other", "user").Call(ctx, "foo.v1", []byte("{}")); r.Code != "UNAVAILABLE" {
 		t.Fatal(r)
 	}
 	if err := h.CloseScope(ctx, "/s/other"); err != nil {
@@ -135,9 +147,9 @@ func TestRollbackOrder(t *testing.T) {
 	for _, id := range []string{"a", "b", "c"} {
 		r := registration(nil)
 		r.Plugin.ID = id
-		r.Plugin.Provides = []contract.Capability{contract.Capability(id + "@1")}
+		r.Plugin.Provides = []contract.Capability{contract.Capability(id + ".v1")}
 		if id != "a" {
-			r.Plugin.Requires = []contract.Capability{contract.Capability(fmt.Sprintf("%c@1", id[0]-1))}
+			r.Plugin.Requires = []contract.Capability{contract.Capability(fmt.Sprintf("%c.v1", id[0]-1))}
 		}
 		instances = append(instances, contract.ConfigInstance{Scope: "/s", Name: id, Plugin: id, Release: "1"})
 		r.Runtime = native.Factory(func(_ context.Context, s contract.Spec, c contract.Caller) (contract.Instance, error) {
@@ -153,7 +165,7 @@ func TestRollbackOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, _ := json.Marshal(contract.Config{Instances: instances, Bindings: []contract.Binding{{Scope: "/s", Consumer: "user", Capability: "c@1"}}})
+	data, _ := json.Marshal(contract.Config{Instances: instances, Bindings: []contract.Binding{{Scope: "/s", Consumer: "user", Capability: "c.v1"}}})
 	p, err := h.Preview(ctx, data)
 	if err != nil {
 		t.Fatal(err)

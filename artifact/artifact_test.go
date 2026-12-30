@@ -45,7 +45,7 @@ func TestPinnedLazyDownload(t *testing.T) {
 			}
 			return nil
 		})},
-		Plugins: []wukor.Registration{{Plugin: contract.Declaration{ID: "demo", Release: "1", Mode: "native", Entry: "demo", Provides: []contract.Capability{"demo@1"}}, Runtime: rt, Scopes: []string{"/a", "/b"}}},
+		Plugins: []wukor.Registration{{Plugin: contract.Declaration{ID: "demo", Release: "1", Mode: "native", Entry: "demo", Provides: []contract.Capability{"demo.v1"}}, Runtime: rt, Scopes: []string{"/a", "/b"}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -55,15 +55,15 @@ func TestPinnedLazyDownload(t *testing.T) {
 	p, err := h.Preview(ctx, []byte(`{"revision":0,"instances":[
   {"scope":"/a","name":"demo","plugin":"demo","release":"1","lazy":true},
   {"scope":"/b","name":"demo","plugin":"demo","release":"1","lazy":true}],
-  "bindings":[{"scope":"/a","consumer":"user","capability":"demo@1"},
-  {"scope":"/b","consumer":"user","capability":"demo@1"}]}`))
+  "bindings":[{"scope":"/a","consumer":"user","capability":"demo.v1"},
+  {"scope":"/b","consumer":"user","capability":"demo.v1"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.Apply(ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
-	call := func(scope string) contract.Result { return h.Caller(scope, "user").Call(ctx, "demo@1", []byte("{}")) }
+	call := func(scope string) contract.Result { return h.Caller(scope, "user").Call(ctx, "demo.v1", []byte("{}")) }
 	if call("/a").Code != "DENIED" || hits.Load() != 0 {
 		t.Fatal("download before authorization")
 	}

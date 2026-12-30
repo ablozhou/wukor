@@ -66,9 +66,9 @@ func TestLazyGuardsBusyAndReuse(t *testing.T) {
 		return nil
 	}))
 	c := h.Caller("/s", "user")
-	call := func() contract.Result { return c.Call(ctx, "foo@1", []byte("1")) }
+	call := func() contract.Result { return c.Call(ctx, "foo.v1", []byte("1")) }
 	before := h.Instances()[0]
-	if !before.Deferred || before.Ready || call().Code != "DENIED" || c.Call(ctx, "foo@1", nil).Code != "INVALID_INPUT" || starts.Load() != 0 {
+	if !before.Deferred || before.Ready || call().Code != "DENIED" || c.Call(ctx, "foo.v1", nil).Code != "INVALID_INPUT" || starts.Load() != 0 {
 		t.Fatal(before, starts.Load())
 	}
 	deny.Store(false)
@@ -109,10 +109,10 @@ func TestLazyRetryAndCleanup(t *testing.T) {
 	})
 	h := lazyHost(t, reg, allow)
 	c := h.Caller("/s", "user")
-	if r := c.Call(ctx, "foo@1", []byte("{}")); r.Code != "UNAVAILABLE" || r.Outcome != contract.NotSent || !h.Instances()[0].Deferred || stops != 1 {
+	if r := c.Call(ctx, "foo.v1", []byte("{}")); r.Code != "UNAVAILABLE" || r.Outcome != contract.NotSent || !h.Instances()[0].Deferred || stops != 1 {
 		t.Fatal(r)
 	}
-	if r := c.Call(ctx, "foo@1", []byte("{}")); r.Code != "OK" || string(r.Output) != "{}" || attempts != 2 {
+	if r := c.Call(ctx, "foo.v1", []byte("{}")); r.Code != "OK" || string(r.Output) != "{}" || attempts != 2 {
 		t.Fatal(r)
 	}
 }
@@ -133,7 +133,7 @@ func TestCloseColdAndStarting(t *testing.T) {
 	}
 	h = lazyHost(t, reg, allow)
 	done := make(chan contract.Result, 1)
-	go func() { done <- h.Caller("/s", "user").Call(ctx, "foo@1", []byte("{}")) }()
+	go func() { done <- h.Caller("/s", "user").Call(ctx, "foo.v1", []byte("{}")) }()
 	select {
 	case <-entered:
 	case <-time.After(2 * time.Second):
@@ -151,14 +151,14 @@ func TestLazyDependencyPaths(t *testing.T) {
 	provider := registration(func(_ context.Context, q contract.Request) (json.RawMessage, error) { return q.Input, nil })
 	consumer := registration(nil)
 	consumer.Plugin.ID = "wrapper"
-	consumer.Plugin.Provides = []contract.Capability{"wrap@1"}
+	consumer.Plugin.Provides = []contract.Capability{"wrap.v1"}
 	consumer.Plugin.Requires = provider.Plugin.Provides
 	consumer.Runtime = native.Factory(func(_ context.Context, _ contract.Spec, deps contract.Caller) (contract.Instance, error) {
 		return native.Handler(func(c context.Context, q contract.Request) (json.RawMessage, error) {
 			if string(q.Input) == "0" {
 				return q.Input, nil
 			}
-			return deps.Call(c, "foo@1", q.Input).Output, nil
+			return deps.Call(c, "foo.v1", q.Input).Output, nil
 		}), nil
 	})
 	h, err := wukor.New(wukor.Options{Plugins: []wukor.Registration{provider, consumer}, Guards: []contract.Guard{allow}})
@@ -168,7 +168,7 @@ func TestLazyDependencyPaths(t *testing.T) {
 	defer h.Close(ctx)
 	cfg := contract.Config{
 		Instances: []contract.ConfigInstance{{Scope: "/s", Name: "provider", Plugin: "plugin", Release: "1"}, {Scope: "/s", Name: "consumer", Plugin: "wrapper", Release: "1", Lazy: true}},
-		Bindings:  []contract.Binding{{Scope: "/s", Consumer: "user", Capability: "wrap@1"}},
+		Bindings:  []contract.Binding{{Scope: "/s", Consumer: "user", Capability: "wrap.v1"}},
 	}
 	apply := func() {
 		cfg.Revision = h.Revision()
@@ -183,13 +183,13 @@ func TestLazyDependencyPaths(t *testing.T) {
 		t.Fatal(got)
 	}
 	caller := h.Caller("/s", "user")
-	if r := caller.Call(ctx, "wrap@1", []byte("0")); r.Code != "OK" || !h.Instances()[0].Deferred {
+	if r := caller.Call(ctx, "wrap.v1", []byte("0")); r.Code != "OK" || !h.Instances()[0].Deferred {
 		t.Fatal(r)
 	}
-	if r := caller.Call(ctx, "wrap@1", []byte("1")); string(r.Output) != "1" || !h.Instances()[0].Ready {
+	if r := caller.Call(ctx, "wrap.v1", []byte("1")); string(r.Output) != "1" || !h.Instances()[0].Ready {
 		t.Fatal(r)
 	}
-	cfg.Bindings = append(cfg.Bindings, contract.Binding{Scope: "/s", Consumer: "user", Capability: "foo@1"})
+	cfg.Bindings = append(cfg.Bindings, contract.Binding{Scope: "/s", Consumer: "user", Capability: "foo.v1"})
 	apply()
 	if got := h.Instances(); !got[0].Ready || !got[1].Deferred {
 		t.Fatal(got)

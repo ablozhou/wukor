@@ -1,11 +1,11 @@
 import { serve } from "../src/index.ts";
 
 const handlers = {
-  "test.echo@1": (input, settings) => ({
+  "test.echo.v1": (input, settings) => ({
     input,
     prefix: settings.prefix ?? "",
   }),
-  "test.wait@1": (_input, _settings, signal) =>
+  "test.wait.v1": (_input, _settings, signal) =>
     new Promise((resolve) => {
       const timer = setTimeout(() => resolve("late"), 5000);
       signal.addEventListener(
@@ -17,7 +17,7 @@ const handlers = {
         { once: true },
       );
     }),
-  "test.large@1": () => "x".repeat(256 * 1024 + 1),
+  "test.large.v1": () => "x".repeat(256 * 1024 + 1),
 };
 
 void serve("example.test-ts", "1.0.0", handlers).catch((error) => {

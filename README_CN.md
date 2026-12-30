@@ -16,7 +16,9 @@
   <a href="docs/development_cn.md"><img src="https://img.shields.io/badge/Developer-开发指南-teal.svg" alt="开发指南"></a>
 </p>
 
-Wukor 是可嵌入 Go 应用的插件宿主。调用方按版本化能力（如 `text.redact@1`）发起请求，工作区绑定选择 Go 实现、托管的本地进程、进程内 WASM 模块或 HTTPS 服务。应用只需引入用到的插件和运行时。
+Wukor 是可嵌入 Go 应用的插件宿主。调用方按版本化能力（如 `text.redact.v1`）发起请求，工作区绑定选择 Go 实现、托管的本地进程、进程内 WASM 模块或 HTTPS 服务。应用只需引入用到的插件和运行时。
+
+独立的 [NATS 插件](plugins/nats/README_CN.md)支持即时通信与 JetStream 离线补收。Astarex 收到新知识来源后，Loomex 可以自动分类入库，也可保存草稿待审。其他订阅者能独立消费同一事件。
 
 [文件同步示例](examples/filesync)是独立的 Go 模块，只注册一个 Native 插件。在实例配置中设置 `"lazy": true`，首次通过权限检查的调用才会启动它。详见[按需加载与独立分发](docs/runtimes_cn.md#4-按需加载与独立分发)。
 
@@ -59,7 +61,7 @@ if _, err = host.Apply(ctx, p.ID); err != nil {
     return err
 }
 caller := host.Caller("/app/b", "exporter")
-r := caller.Call(ctx, "text.redact@1", json.RawMessage(`{"text":"ref=1234"}`))
+r := caller.Call(ctx, "text.redact.v1", json.RawMessage(`{"text":"ref=1234"}`))
 ```
 
 - 关闭应用时始终调用 `host.Close`。使用 `CloseScope` 移除指定作用域及其子作用域。
@@ -78,7 +80,7 @@ TypeScript SDK 位于 `sdk/typescript`。运行 `npm --prefix sdk/typescript ins
 
 ## 4. 依赖注入与运行时选择
 
-插件用 `Declaration.Requires` 和 `Optional` 声明必需和可选能力。可见范围内只有一个提供者时，宿主自动注入。有多个时，在消费方实例上写 `"dependencies":{"echo@1":"/app#cloud"}` 指定目标。这个选择仅供插件内部使用，应用只能访问 `bindings` 中开放的入口。
+插件用 `Declaration.Requires` 和 `Optional` 声明必需和可选能力。可见范围内只有一个提供者时，宿主自动注入。有多个时，在消费方实例上写 `"dependencies":{"echo.v1":"/app#cloud"}` 指定目标。这个选择仅供插件内部使用，应用只能访问 `bindings` 中开放的入口。
 
 Native 工厂通过受限的 Caller 调用依赖，可从 `Spec.Dependencies` 查看可用提供者。WASM 模块通过 `wukor.call` 调用依赖。Process 和 Remote v1 可提供能力，暂不支持回调宿主。
 

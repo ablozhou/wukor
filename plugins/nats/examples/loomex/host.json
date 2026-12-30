@@ -1,0 +1,8 @@
+[
+  {
+    "id": "wukor.nats",
+    "release": "1.0.0",
+    "command": ["wukor-nats", "nats.json"],
+    "provides": ["nats.publish.v1", "nats.receive.v1", "nats.ack.v1", "nats.request.v1"]
+  }
+]

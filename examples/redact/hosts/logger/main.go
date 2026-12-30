@@ -19,7 +19,7 @@ func main() {
 	}
 	ctx := context.Background()
 	defer h.Close(ctx)
-	plan, err := h.Preview(ctx, []byte(`{"revision":0,"instances":[{"scope":"/app","name":"log","plugin":"example.mask-go","release":"1.0.0"}],"bindings":[{"scope":"/app","consumer":"logger","capability":"text.redact@1"}]}`))
+	plan, err := h.Preview(ctx, []byte(`{"revision":0,"instances":[{"scope":"/app","name":"log","plugin":"example.mask-go","release":"1.0.0"}],"bindings":[{"scope":"/app","consumer":"logger","capability":"text.redact.v1"}]}`))
 	if err != nil {
 		log.Fatal(err)
 	}

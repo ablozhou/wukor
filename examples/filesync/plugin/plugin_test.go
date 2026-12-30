@@ -36,7 +36,7 @@ func TestOnlyFileSync(t *testing.T) {
 	p, err := h.Preview(ctx, []byte(`{
   "revision":0,
   "instances":[{"scope":"/app","name":"sync","plugin":"example.filesync","release":"1.0.0","lazy":true}],
-  "bindings":[{"scope":"/app","consumer":"client","capability":"file.sync@1"}]
+  "bindings":[{"scope":"/app","consumer":"client","capability":"file.sync.v1"}]
  }`))
 	if err != nil {
 		t.Fatal(err)

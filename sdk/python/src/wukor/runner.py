@@ -1,12 +1,18 @@
 """One active call per plugin instance, with an independent control loop."""
+import re
 import sys
 import threading
 
 from .protocol import MAX_PAYLOAD, encode, receive, send
 
+_CAPABILITY = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.v[1-9][0-9]*")
+
 
 def serve(plugin_id, release, handlers, configure=None):
     """Handlers receive (input, settings, cancellation_event)."""
+    for name in handlers:
+        if not isinstance(name, str) or not _CAPABILITY.fullmatch(name):
+            raise ValueError(f"invalid capability {name!r}, expected name.v1")
     src, dst = sys.stdin.buffer, sys.stdout.buffer
     hello = receive(src)
     if hello["type"] != "hello" or hello.get("wire") != 1:

@@ -16,16 +16,18 @@
 
 宿主发送 `hello`。工作进程在 `ready` 中回显线协议版本、随机会话标识和代次，并提供准确的插件 ID、发布版本和能力集合。宿主验证后才发送 `configure`。工作进程回复 `configured`。握手无效或不完整时，激活失败。
 
+`ready.provides` 和 `call.capability` 中的能力标识必须以 `.v` 和十进制主版本号结尾。主版本号为无前导零的正整数。宿主按完整标识精确匹配，`text.redact.v1` 和 `text.redact.v2` 是两个不同的能力。省略版本号会被拒绝。插件发布版本、线协议版本和能力主版本彼此独立。
+
 ## 3. 调用
 
 以下示例中，奇数行由宿主发送。会话标识已缩写。
 
 ```jsonl
 {"type":"hello","wire":1,"session":"s7","instance":"/app/b#python","generation":1}
-{"type":"ready","wire":1,"session":"s7","generation":1,"plugin":"example.mask-py","release":"1.0.0","provides":["text.redact@1"]}
+{"type":"ready","wire":1,"session":"s7","generation":1,"plugin":"example.mask-py","release":"1.0.0","provides":["text.redact.v1"]}
 {"type":"configure","settings":{}}
 {"type":"configured"}
-{"type":"call","id":"r1","capability":"text.redact@1","timeout_ms":8000,"input":{"text":"ref=1234"}}
+{"type":"call","id":"r1","capability":"text.redact.v1","timeout_ms":8000,"input":{"text":"ref=1234"}}
 {"type":"result","id":"r1","code":"OK","output":{"text":"ref=[MASK]"}}
 {"type":"stop"}
 {"type":"stopped"}

@@ -3,6 +3,17 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  nats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache-dependency-path: plugins/nats/go.sum
+      - run: go -C plugins/nats vet ./...
+      - run: go -C plugins/nats test -race -timeout 120s ./...
+      - run: python3 -m unittest discover -s plugins/nats/examples/loomex
   test:
     strategy:
       fail-fast: false

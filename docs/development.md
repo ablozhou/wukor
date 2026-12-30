@@ -12,7 +12,7 @@ Design draft v0.1 · 2026-12-23 · Companion documents: [Architecture](ARCHITECT
 
 ## 1. First runnable path
 
-Start with a Go host. Workspaces A and B initially share an in-process `text.redact@1` implementation. Enable a Python subprocess for B, preview the change, check permissions and compatibility, then publish the new binding. Business call sites remain unchanged. If the Python handshake fails, both workspaces continue using the original implementation.
+Start with a Go host. Workspaces A and B initially share an in-process `text.redact.v1` implementation. Enable a Python subprocess for B, preview the change, check permissions and compatibility, then publish the new binding. Business call sites remain unchanged. If the Python handshake fails, both workspaces continue using the original implementation.
 
 Use synthetic text for verification. Replace each consecutive run of ASCII digits with one `[MASK]`; leave all other characters unchanged. The example verifies interface consistency only. A complete implementation also needs the lifecycle, permission and fault tests below.
 
@@ -312,7 +312,7 @@ options := wukor.Options{
         {
             Plugin: contract.Declaration{
                 ID: "example.mask-go", Release: "1.0.0", Mode: "native",
-                Entry: "builtin.mask", Provides: []contract.Capability{"text.redact@1"},
+                Entry: "builtin.mask", Provides: []contract.Capability{"text.redact.v1"},
             },
             Runtime: native.Factory(mask.Start),
             Scopes:  []string{"/app"},
@@ -320,7 +320,7 @@ options := wukor.Options{
         {
             Plugin: contract.Declaration{
                 ID: "example.mask-py", Release: "1.0.0", Mode: "process",
-                Entry: "python.mask", Provides: []contract.Capability{"text.redact@1"},
+                Entry: "python.mask", Provides: []contract.Capability{"text.redact.v1"},
             },
             Runtime: process.Runtime{Path: approvedPython, Args: scriptArgs, Env: minimalEnv},
             Scopes:  []string{"/app/b"},
@@ -350,11 +350,11 @@ The host must require explicit guards, check that a guard failure never reaches 
   "bindings": [
     {
       "scope": "/app/a", "consumer": "exporter",
-      "capability": "text.redact@1", "target": "/app#shared"
+      "capability": "text.redact.v1", "target": "/app#shared"
     },
     {
       "scope": "/app/b", "consumer": "exporter",
-      "capability": "text.redact@1", "target": "/app/b#python"
+      "capability": "text.redact.v1", "target": "/app/b#python"
     }
   ]
 }
@@ -396,10 +396,10 @@ The following transcript alternates host and plugin frames. The session value is
 
 ```jsonl
 {"type":"hello","wire":1,"session":"s7","instance":"/app/b#python","generation":1}
-{"type":"ready","wire":1,"session":"s7","generation":1,"plugin":"example.mask-py","release":"1.0.0","provides":["text.redact@1"]}
+{"type":"ready","wire":1,"session":"s7","generation":1,"plugin":"example.mask-py","release":"1.0.0","provides":["text.redact.v1"]}
 {"type":"configure","settings":{}}
 {"type":"configured"}
-{"type":"call","id":"r1","capability":"text.redact@1","timeout_ms":8000,"input":{"text":"ref=1234"}}
+{"type":"call","id":"r1","capability":"text.redact.v1","timeout_ms":8000,"input":{"text":"ref=1234"}}
 {"type":"result","id":"r1","code":"OK","output":{"text":"ref=[MASK]"}}
 {"type":"stop"}
 {"type":"stopped"}
@@ -433,10 +433,10 @@ for line in sys.stdin.buffer:
     if kind == "hello" and msg["wire"] == 1:
         send({"type": "ready", "wire": 1, "session": msg["session"],
               "generation": msg["generation"], "plugin": "example.mask-py",
-              "release": "1.0.0", "provides": ["text.redact@1"]})
+              "release": "1.0.0", "provides": ["text.redact.v1"]})
     elif kind == "configure":
         send({"type": "configured"})
-    elif kind == "call" and msg["capability"] == "text.redact@1":
+    elif kind == "call" and msg["capability"] == "text.redact.v1":
         value = re.sub(r"[0-9]+", "[MASK]", msg["input"]["text"])
         send({"type": "result", "id": msg["id"], "code": "OK",
               "output": {"text": value}})

@@ -197,7 +197,7 @@ func (b *bound) Call(parent context.Context, cap contract.Capability, input json
 		}
 	}()
 	fail := func(code string) contract.Result { return contract.Result{Code: code, Outcome: contract.NotSent} }
-	if len(input) > contract.MaxPayload || strict.Decode(input, new(json.RawMessage)) != nil {
+	if !cap.Valid() || len(input) > contract.MaxPayload || strict.Decode(input, new(json.RawMessage)) != nil {
 		cancel()
 		return fail("INVALID_INPUT")
 	}

@@ -4,10 +4,17 @@ package contract
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"time"
 )
 
+// Capability is an exact name and interface major, for example text.redact.v1.
 type Capability string
+
+var capabilityRE = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]*\.v[1-9][0-9]*$`)
+
+func (c Capability) Valid() bool { return capabilityRE.MatchString(string(c)) }
+
 type Outcome string
 
 const (

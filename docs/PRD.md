@@ -118,7 +118,7 @@ go-plugin supports communication-protocol version negotiation. A protocol versio
 
 **Capabilities and versions (A01, A02, B02)**
 
-`text.redact@1` denotes version 1 of a text-redaction interface. A plugin release identifies an implementation, the communication-protocol version determines whether peers can exchange messages, and the capability-interface version determines input, output and error compatibility. Display and validate all three separately.
+`text.redact.v1` denotes version 1 of a text-redaction interface. A plugin release identifies an implementation, the communication-protocol version determines whether peers can exchange messages, and the capability-interface version determines input, output and error compatibility. Display and validate all three separately.
 
 **Configuration and switching (A01, A03, B01)**
 

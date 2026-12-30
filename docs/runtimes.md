@@ -2,15 +2,15 @@
 
 [简体中文](runtimes_cn.md)
 
-The application calls only `wrap@1`. The wrapper receives `echo@1` from cloud. Both calls pass through guards. Load the approved module bytes and token in the host and pass these registrations and guards to `wukor.New`. Instance configuration cannot override the endpoint, credentials or data class.
+The application calls only `wrap.v1`. The wrapper receives `echo.v1` from cloud. Both calls pass through guards. Load the approved module bytes and token in the host and pass these registrations and guards to `wukor.New`. Instance configuration cannot override the endpoint, credentials or data class.
 
 ```go
 plugins := []wukor.Registration{
     {
         Plugin: contract.Declaration{
             ID: "wrap", Release: "1", Mode: "wasm", Entry: "wrap.wasm",
-            Provides: []contract.Capability{"wrap@1"},
-            Requires: []contract.Capability{"echo@1"},
+            Provides: []contract.Capability{"wrap.v1"},
+            Requires: []contract.Capability{"echo.v1"},
         },
         Runtime: wasm.Runtime{Module: moduleBytes},
         Scopes: []string{"/app"},
@@ -19,7 +19,7 @@ plugins := []wukor.Registration{
         Plugin: contract.Declaration{
             ID: "echo", Release: "1", Mode: "remote",
             Entry: "https://plugins.example.org/echo", DataClass: "public",
-            Provides: []contract.Capability{"echo@1"},
+            Provides: []contract.Capability{"echo.v1"},
         },
         Runtime: remote.Runtime{Token: serviceToken},
         Scopes: []string{"/app"},
@@ -32,18 +32,18 @@ plugins := []wukor.Registration{
   "revision": 0,
   "instances": [
     {"scope":"/app","name":"wrapper","plugin":"wrap","release":"1",
-     "dependencies":{"echo@1":"/app#cloud"}},
+     "dependencies":{"echo.v1":"/app#cloud"}},
     {"scope":"/app","name":"cloud","plugin":"echo","release":"1"}
   ],
   "bindings": [
-    {"scope":"/app","consumer":"client","capability":"wrap@1"}
+    {"scope":"/app","consumer":"client","capability":"wrap.v1"}
   ]
 }
 ```
 
 Keys in `dependencies` must appear in `Requires` or `Optional`. Targets must be visible and provide the requested version. Without an override, an existing matching binding or a unique visible provider wins. Missing optional providers produce preview warnings. Invalid explicit targets, conflicting choices and reachable cycles prevent startup. Private choices create no application routes.
 
-Preview reports injections and remote destinations. Apply starts providers first and retains the old revision on startup failure. Retiring a consumer revokes its caller. Native factories can inspect `spec.Dependencies` and use `deps.Call(ctx, "echo@1", req.Input)`. Process and Remote v1 can provide capabilities only.
+Preview reports injections and remote destinations. Apply starts providers first and retains the old revision on startup failure. Retiring a consumer revokes its caller. Native factories can inspect `spec.Dependencies` and use `deps.Call(ctx, "echo.v1", req.Input)`. Process and Remote v1 can provide capabilities only.
 
 ## 2. WASM v1
 
@@ -57,12 +57,12 @@ The only available import, `wukor.call`, takes pointer/length pairs for the capa
 (module
   (import "wukor" "call" (func $call (param i32 i32 i32 i32 i32 i32) (result i32)))
   (memory (export "memory") 16)
-  (data (i32.const 262144) "echo@1")
+  (data (i32.const 262144) "echo.v1")
   (func (export "wukor_buffer") (result i32) i32.const 262160)
   (func (export "wukor_invoke_v1")
     (param i32 i32 i32 i32 i32 i32) (result i64)
     (local $n i32)
-    i32.const 262144 i32.const 6
+    i32.const 262144 i32.const 7
     local.get 2 local.get 3
     i32.const 0 i32.const 262144
     call $call local.tee $n
@@ -81,8 +81,8 @@ Mount `remote.Handler(declaration, serviceToken, invoke)` on a separate HTTPS se
 GET returns a description. POST invokes the same URL. The lines below show the description, request and result in order.
 
 ```jsonl
-{"wire":1,"plugin":"echo","release":"1","provides":["echo@1"]}
-{"id":"r1","capability":"echo@1","timeout_ms":2000,"input":42}
+{"wire":1,"plugin":"echo","release":"1","provides":["echo.v1"]}
+{"id":"r1","capability":"echo.v1","timeout_ms":2000,"input":42}
 {"id":"r1","code":"OK","output":42}
 ```
 
@@ -101,7 +101,7 @@ The [file sync module](../examples/filesync) has its own go.mod. Import its root
     {"scope":"/app","name":"sync","plugin":"example.filesync","release":"1.0.0","lazy":true}
   ],
   "bindings": [
-    {"scope":"/app","consumer":"client","capability":"file.sync@1"}
+    {"scope":"/app","consumer":"client","capability":"file.sync.v1"}
   ]
 }
 ```

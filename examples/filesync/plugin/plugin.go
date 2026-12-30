@@ -11,7 +11,7 @@ import (
 	"github.com/ablozhou/wukor/runtime/native"
 )
 
-const Capability contract.Capability = "file.sync@1"
+const Capability contract.Capability = "file.sync.v1"
 
 // New binds paths in host code. Callers cannot override them in JSON.
 func New(scope, src, dst string) wukor.Registration {

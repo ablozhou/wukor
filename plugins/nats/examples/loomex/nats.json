@@ -1,0 +1,11 @@
+{
+  "url": "nats://127.0.0.1:4222",
+  "subjects": {
+    "loomex.live": {"publish": true, "receive": true},
+    "loomex.echo": {"request": true},
+    "astarex.kb.study.source.pending.v1": {
+      "receive": true, "stream": "ASTAREX_STUDY",
+      "consumer": "loomex-organize", "ack_wait_ms": 300000
+    }
+  }
+}

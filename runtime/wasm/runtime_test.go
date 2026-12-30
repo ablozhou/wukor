@@ -17,8 +17,8 @@ import (
 
 func TestWazero(t *testing.T) {
 	ctx := context.Background()
-	s := contract.Spec{Mode: "wasm", Provides: []contract.Capability{"wrap@1"}}
-	q := contract.Request{Capability: "wrap@1", Input: []byte("42")}
+	s := contract.Spec{Mode: "wasm", Provides: []contract.Capability{"wrap.v1"}}
+	q := contract.Request{Capability: "wrap.v1", Input: []byte("42")}
 	for _, bad := range []Runtime{
 		{Module: []byte("invalid")},
 		{Module: forwardingModule(), MaxMemoryPages: 1},
@@ -71,7 +71,7 @@ func TestWazero(t *testing.T) {
 
 func TestWasmToRemote(t *testing.T) {
 	ctx := context.Background()
-	d := contract.Declaration{ID: "echo", Release: "1", Mode: "remote", DataClass: "public", Provides: []contract.Capability{"echo@1"}}
+	d := contract.Declaration{ID: "echo", Release: "1", Mode: "remote", DataClass: "public", Provides: []contract.Capability{"echo.v1"}}
 	service := httptest.NewTLSServer(remote.Handler(d, "demo", func(_ context.Context, q contract.Request) contract.Result {
 		return contract.Result{Outcome: contract.Completed, Code: "OK", Output: q.Input}
 	}))
@@ -84,7 +84,7 @@ func TestWasmToRemote(t *testing.T) {
 		Plugins: []wukor.Registration{
 			{Plugin: d, Runtime: remote.Runtime{Token: "demo", RootCAs: roots}, Scopes: []string{"/s"}},
 			{Plugin: contract.Declaration{ID: "wrap", Release: "1", Mode: "wasm", Entry: "wrap.wasm",
-				Provides: []contract.Capability{"wrap@1"}, Requires: d.Provides},
+				Provides: []contract.Capability{"wrap.v1"}, Requires: d.Provides},
 				Runtime: Runtime{Module: forwardingModule()}, Scopes: []string{"/s"}},
 		},
 	})
@@ -95,14 +95,14 @@ func TestWasmToRemote(t *testing.T) {
 	p, err := h.Preview(ctx, []byte(`{"revision":0,"instances":[
 		{"scope":"/s","name":"wrap","plugin":"wrap","release":"1"},
 		{"scope":"/s","name":"echo","plugin":"echo","release":"1"}],
-		"bindings":[{"scope":"/s","consumer":"client","capability":"wrap@1"}]}`))
+		"bindings":[{"scope":"/s","consumer":"client","capability":"wrap.v1"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.Apply(ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
-	r := h.Caller("/s", "client").Call(ctx, "wrap@1", []byte("42"))
+	r := h.Caller("/s", "client").Call(ctx, "wrap.v1", []byte("42"))
 	if r.Code != "OK" || string(r.Output) != "42" {
 		t.Fatal(r)
 	}

@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 )
 
-const Cap contract.Capability = "text.redact@1"
+const Cap contract.Capability = "text.redact.v1"
 
 func Options(root string, python bool) (wukor.Options, error) {
 	guard := contract.GuardFunc(func(_ context.Context, m contract.CallMeta) error {

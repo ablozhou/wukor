@@ -27,12 +27,12 @@ func TestDownloadedWasm(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	inst, err := rt.Start(ctx, contract.Spec{Mode: "wasm", Provides: []contract.Capability{"wrap@1"}}, new(echo))
+	inst, err := rt.Start(ctx, contract.Spec{Mode: "wasm", Provides: []contract.Capability{"wrap.v1"}}, new(echo))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer inst.Stop(ctx)
-	if r := inst.Invoke(ctx, contract.Request{Capability: "wrap@1", Input: []byte("42")}); r.Code != "OK" || string(r.Output) != "42" {
+	if r := inst.Invoke(ctx, contract.Request{Capability: "wrap.v1", Input: []byte("42")}); r.Code != "OK" || string(r.Output) != "42" {
 		t.Fatal(r)
 	}
 }

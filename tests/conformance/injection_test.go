@@ -19,7 +19,7 @@ import (
 
 func TestPrivateInjectionSwitch(t *testing.T) {
 	var calls atomic.Int32
-	d := contract.Declaration{ID: "cloud", Release: "1", Mode: "remote", DataClass: "public", Provides: []contract.Capability{"echo@1"}}
+	d := contract.Declaration{ID: "cloud", Release: "1", Mode: "remote", DataClass: "public", Provides: []contract.Capability{"echo.v1"}}
 	server := httptest.NewTLSServer(remote.Handler(d, "test-token", func(c context.Context, q contract.Request) contract.Result {
 		calls.Add(1)
 		if _, ok := c.Deadline(); !ok {
@@ -49,20 +49,20 @@ func TestPrivateInjectionSwitch(t *testing.T) {
 			{Plugin: contract.Declaration{ID: "local", Release: "1", Mode: "native", Entry: "local", Provides: d.Provides}, Runtime: native.Factory(func(context.Context, contract.Spec, contract.Caller) (contract.Instance, error) {
 				return native.Handler(func(context.Context, contract.Request) (json.RawMessage, error) { return []byte("1"), nil }), nil
 			}), Scopes: []string{"/s"}},
-			{Plugin: contract.Declaration{ID: "wrap", Release: "1", Mode: "native", Entry: "wrap", Provides: []contract.Capability{"wrap@1"}, Requires: d.Provides, Optional: []contract.Capability{"missing@1"}}, Runtime: native.Factory(func(_ context.Context, s contract.Spec, deps contract.Caller) (contract.Instance, error) {
-				if len(s.Dependencies) != 1 || s.Dependencies["echo@1"] == "" {
+			{Plugin: contract.Declaration{ID: "wrap", Release: "1", Mode: "native", Entry: "wrap", Provides: []contract.Capability{"wrap.v1"}, Requires: d.Provides, Optional: []contract.Capability{"missing.v1"}}, Runtime: native.Factory(func(_ context.Context, s contract.Spec, deps contract.Caller) (contract.Instance, error) {
+				if len(s.Dependencies) != 1 || s.Dependencies["echo.v1"] == "" {
 					return nil, errors.New("missing binding")
 				}
 				if revoked == nil {
 					revoked = deps
 				}
-				for _, cap := range []contract.Capability{"missing@1", "wrap@1"} {
+				for _, cap := range []contract.Capability{"missing.v1", "wrap.v1"} {
 					if deps.Call(ctx, cap, []byte("1")).Code != "UNAVAILABLE" {
 						return nil, errors.New("unbound dependency accessible")
 					}
 				}
 				return native.Handler(func(c context.Context, q contract.Request) (json.RawMessage, error) {
-					r := deps.Call(c, "echo@1", q.Input)
+					r := deps.Call(c, "echo.v1", q.Input)
 					if r.Code != "OK" {
 						return nil, errors.New(r.Code)
 					}
@@ -74,16 +74,16 @@ func TestPrivateInjectionSwitch(t *testing.T) {
 	h := host(t, opts)
 	preview := func(target, release string) contract.Plan {
 		cfg := fmt.Sprintf(`{"revision":%d,"instances":[
-   {"scope":"/s","name":"wrap","plugin":"wrap","release":"1","dependencies":{"echo@1":"/s#%s"}},
+   {"scope":"/s","name":"wrap","plugin":"wrap","release":"1","dependencies":{"echo.v1":"/s#%s"}},
    {"scope":"/s","name":"local","plugin":"local","release":"1"},
    {"scope":"/s","name":"cloud","plugin":"cloud","release":"%s"}],
-   "bindings":[{"scope":"/s","consumer":"user","capability":"wrap@1"},
-               {"scope":"/s","consumer":"keep","capability":"echo@1","target":"/s#local"}]}`, h.Revision(), target, release)
+   "bindings":[{"scope":"/s","consumer":"user","capability":"wrap.v1"},
+               {"scope":"/s","consumer":"keep","capability":"echo.v1","target":"/s#local"}]}`, h.Revision(), target, release)
 		p, err := h.Preview(ctx, []byte(cfg))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(strings.Join(p.Changes, " "), "inject /s#wrap echo@1 -> /s#"+target) {
+		if !strings.Contains(strings.Join(p.Changes, " "), "inject /s#wrap echo.v1 -> /s#"+target) {
 			t.Fatal(p)
 		}
 		return p
@@ -91,10 +91,10 @@ func TestPrivateInjectionSwitch(t *testing.T) {
 	user := h.Caller("/s", "user")
 	check := func(want string) {
 		t.Helper()
-		if r := user.Call(ctx, "wrap@1", []byte("42")); r.Code != "OK" || string(r.Output) != want {
+		if r := user.Call(ctx, "wrap.v1", []byte("42")); r.Code != "OK" || string(r.Output) != want {
 			t.Fatalf("%+v", r)
 		}
-		if r := h.Caller("/s", "wrap").Call(ctx, "echo@1", []byte("0")); r.Code != "UNAVAILABLE" {
+		if r := h.Caller("/s", "wrap").Call(ctx, "echo.v1", []byte("0")); r.Code != "UNAVAILABLE" {
 			t.Fatal("private dependency exposed")
 		}
 	}
@@ -113,12 +113,12 @@ func TestPrivateInjectionSwitch(t *testing.T) {
 	if _, err := h.Apply(ctx, p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if r := revoked.Call(ctx, "echo@1", []byte("1")); r.Code != "UNAVAILABLE" {
+	if r := revoked.Call(ctx, "echo.v1", []byte("1")); r.Code != "UNAVAILABLE" {
 		t.Fatal("retired consumer kept its grant")
 	}
 	check("42")
 	deny.Store(true)
-	if r := user.Call(ctx, "wrap@1", []byte("42")); r.Code != "EXECUTION" || calls.Load() != 1 {
+	if r := user.Call(ctx, "wrap.v1", []byte("42")); r.Code != "EXECUTION" || calls.Load() != 1 {
 		t.Fatal(r, calls.Load())
 	}
 	if err := h.Close(ctx); err != nil {

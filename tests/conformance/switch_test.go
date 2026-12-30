@@ -101,7 +101,7 @@ func TestSwitch(t *testing.T) {
 }
 func TestBadHandshake(t *testing.T) {
 	opts := options(t)
-	opts.Plugins[1].Plugin.Provides = append(opts.Plugins[1].Plugin.Provides, "unexpected@1")
+	opts.Plugins[1].Plugin.Provides = append(opts.Plugins[1].Plugin.Provides, "unexpected.v1")
 	h := host(t, opts)
 	apply(t, h, "shared")
 	before := h.Instances()
@@ -121,12 +121,12 @@ func TestLazyProcess(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			opts := options(t)
 			if name == "bad_handshake" {
-				opts.Plugins[1].Plugin.Provides = append(opts.Plugins[1].Plugin.Provides, "unexpected@1")
+				opts.Plugins[1].Plugin.Provides = append(opts.Plugins[1].Plugin.Provides, "unexpected.v1")
 			}
 			h := host(t, opts)
 			p, err := h.Preview(ctx, []byte(`{"revision":0,
 				"instances":[{"scope":"/app/b","name":"worker","plugin":"example.mask-py","release":"1.0.0","lazy":true}],
-				"bindings":[{"scope":"/app/b","consumer":"exporter","capability":"text.redact@1"}]}`))
+				"bindings":[{"scope":"/app/b","consumer":"exporter","capability":"text.redact.v1"}]}`))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -160,7 +160,7 @@ func TestProcessFaults(t *testing.T) {
 			rt := opts.Plugins[1].Runtime.(process.Runtime)
 			rt.Args = []string{"-S", "-u", "-c", `import json,sys,time
 h=json.loads(input())
-print(json.dumps(dict(type="ready",wire=1,session=h["session"],generation=h["generation"],plugin="example.mask-py",release="1.0.0",provides=["text.redact@1"])))
+print(json.dumps(dict(type="ready",wire=1,session=h["session"],generation=h["generation"],plugin="example.mask-py",release="1.0.0",provides=["text.redact.v1"])))
 input()
 print('{"type":"configured"}')
 input()

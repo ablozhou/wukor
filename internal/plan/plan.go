@@ -33,7 +33,6 @@ type Graph struct {
 type Catalog map[[2]string]contract.Declaration
 
 var nameRE = regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$")
-var capRE = regexp.MustCompile("^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@[1-9][0-9]*$")
 
 func Scope(s string) bool {
 	if !strings.HasPrefix(s, "/") {
@@ -55,7 +54,7 @@ func Validate(d contract.Declaration) error {
 	for _, caps := range [][]contract.Capability{d.Provides, slices.Concat(d.Requires, d.Optional)} {
 		seen := map[contract.Capability]bool{}
 		for _, c := range caps {
-			if !capRE.MatchString(string(c)) || seen[c] {
+			if !c.Valid() || seen[c] {
 				return fmt.Errorf("invalid or duplicate capability %q", c)
 			}
 			seen[c] = true
@@ -117,7 +116,7 @@ func Build(data json.RawMessage, rev uint64, cat Catalog) (*Graph, error) {
 	explicit := map[Key]string{}
 	for i, b := range cfg.Bindings {
 		k := Key{b.Scope, b.Consumer, b.Capability}
-		if !Scope(b.Scope) || !nameRE.MatchString(b.Consumer) || !capRE.MatchString(string(b.Capability)) {
+		if !Scope(b.Scope) || !nameRE.MatchString(b.Consumer) || !b.Capability.Valid() {
 			return nil, fmt.Errorf("bindings[%d]: invalid key", i)
 		}
 		if _, ok := explicit[k]; ok {
